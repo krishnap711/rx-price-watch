@@ -1,0 +1,19 @@
+{
+  "name": "rx-price-watch-site",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource-variable/fraunces": "^5.2.5",
+    "@fontsource/ibm-plex-mono": "^5.2.5",
+    "@fontsource/ibm-plex-sans": "^5.2.5",
+    "@observablehq/plot": "^0.6.19",
+    "d3": "^7.9.2",
+    "vite": "^6.4.6"
+  }
+}

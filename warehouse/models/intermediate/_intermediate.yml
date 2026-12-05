@@ -1,0 +1,14 @@
+version: 2
+models:
+  - name: int_nadac_products
+    tests:
+      - unique_combination: {columns: [description, pricing_unit]}
+      # most pharmacy products should map to a medicine Medicare knows
+      - share_at_least: {condition: "match_method <> 'unmatched'", min_pct: 50, config: {severity: warn}}
+    columns:
+      - name: classification
+        tests: [{accepted_values: {values: ['B', 'G', '?']}}]
+  - name: int_brand_map
+    columns:
+      - name: brand_key
+        tests: [unique, not_null]

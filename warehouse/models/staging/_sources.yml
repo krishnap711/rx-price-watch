@@ -1,0 +1,17 @@
+version: 2
+sources:
+  - name: raw
+    meta: {data_dir: "{{ env_var('DATA_DIR', '../data') }}"}
+    tables:
+      - name: partd_spending
+        description: Medicare Part D spending by drug, one row per drug x manufacturer x year (CMS).
+        meta: {external_location: "read_parquet('{{ env_var('DATA_DIR', '../data') }}/partd/spending_by_drug.parquet')"}
+      - name: partd_state
+        description: Medicare Part D prescriptions by state and drug, newest year (CMS).
+        meta: {external_location: "read_parquet('{{ env_var('DATA_DIR', '../data') }}/partd/by_state.parquet')"}
+      - name: nadac_weekly
+        description: Pharmacy acquisition cost per unit, one row per drug product per weekly file (Medicaid NADAC).
+        meta: {external_location: "read_parquet('{{ env_var('DATA_DIR', '../data') }}/nadac/year=*.parquet')"}
+      - name: shortages
+        description: FDA drug shortage records (openFDA).
+        meta: {external_location: "read_parquet('{{ env_var('DATA_DIR', '../data') }}/shortages/shortages.parquet')"}

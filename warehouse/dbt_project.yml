@@ -1,0 +1,33 @@
+name: rx_price_watch
+version: "1.0.0"
+config-version: 2
+profile: rx_price_watch
+
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+seed-paths: ["seeds"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  spike_pct: 50             # a product "spiked" if its price rose at least this much in 13 weeks
+  min_unit_price: 0.05      # ignore sub-5-cent products in spike lists (tiny prices swing wildly)
+  # GLP-1 (and GIP/GLP-1) medicines: Ozempic/Wegovy/Rybelsus, Mounjaro/Zepbound, Trulicity, Victoza/Saxenda, ...
+  glp1_keys: "('SEMAGLUTIDE', 'TIRZEPATIDE', 'DULAGLUTIDE', 'LIRAGLUTIDE', 'EXENATIDE', 'LIXISENATIDE')"
+
+models:
+  rx_price_watch:
+    staging:      {+materialized: view,  +schema: staging}
+    intermediate: {+materialized: table, +schema: intermediate}
+    marts:        {+materialized: table, +schema: marts}
+
+seeds:
+  rx_price_watch:
+    +schema: seeds
+    negotiated_drugs:
+      +column_types: {negotiated_price_30day: double, list_price_30day: double, discount_pct: double,
+                      partd_gross_cost: double, partd_enrollees: double}
+
+flags:
+  send_anonymous_usage_stats: false

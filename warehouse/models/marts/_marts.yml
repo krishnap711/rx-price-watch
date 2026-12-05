@@ -1,0 +1,55 @@
+version: 2
+models:
+  - name: dim_drug
+    description: One row per medicine, the backbone of the "look up your medicine" tool.
+    columns:
+      - name: generic_key
+        tests: [unique, not_null]
+      - name: display_name
+        tests: [not_null]
+  - name: fct_partd_drug_year
+    tests:
+      - not_empty
+      - unique_combination: {columns: [generic_key, year]}
+    columns:
+      - name: spending
+        tests: [not_null, dbt_utils_free_positive_or_null]
+  - name: mart_spending_by_year
+    tests: [not_empty]
+    columns:
+      - name: year
+        tests: [unique, not_null]
+  - name: mart_spending_drivers
+    columns:
+      - name: generic_key
+        tests: [unique, not_null]
+  - name: mart_price_index
+    tests:
+      - not_empty
+      - unique_combination: {columns: [classification, month]}
+    columns:
+      - name: classification
+        tests: [{accepted_values: {values: ['B', 'G']}}]
+  - name: mart_price_moves
+    tests:
+      - not_empty
+      - unique_combination: {columns: [description, pricing_unit]}
+    columns:
+      - name: price
+        tests: [not_null, dbt_utils_free_positive_or_null]
+  - name: mart_brand_generic_gap
+    columns:
+      - name: price_ratio
+        tests: [dbt_utils_free_positive_or_null]
+  - name: mart_shortages
+    columns:
+      - name: generic_key
+        tests: [unique, not_null]
+  - name: mart_negotiated
+    tests:
+      # every negotiated drug should be found in Medicare's own data
+      - share_at_least: {condition: "medicare_key is not null", min_pct: 90}
+  - name: mart_state_drugs
+    tests:
+      - unique_combination: {columns: [geo, generic_key]}
+      - accepted_values: {column_name: geo, values: ['New Jersey', 'New York', 'United States']}
