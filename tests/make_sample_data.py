@@ -173,12 +173,38 @@ def shortages():
     return {"meta": {"results": {"total": len(recs)}}, "results": recs}
 
 
+def negotiated_csv(path: Path) -> None:
+    """CMS's negotiated-price file layout: the announced prices from the seed, a January
+    inflation step for each drug, one drug leaving the program and one with no price set."""
+    import csv
+    seed = list(csv.DictReader((Path(__file__).resolve().parents[1] / "warehouse/seeds/negotiated_drugs.csv").open()))
+    head = ["IPAY", "Selected Drug Name", "Active Ingredient Name or Active Moiety Name", "NDC-9", "NDC-11", "XREF NDC-11",
+            "HCPCS Code", "MFP Effective Date", "MFP End Date", "Single MFP per 30 DES", "NDC-9 MFP per Unit Price",
+            "HCPCS Code Dosage", "HCPCS Code Dosage Price", "HCPCS MFP Effective Date", "HCPCS MFP End Date",
+            "As of Date", "Type of Update", "Remarks"]
+    with path.open("w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(head)
+        for i, r in enumerate(seed):
+            y, p = int(r["price_year"]), float(r["negotiated_price_30day"])
+            name, ing, ndc = r["drug_name"].upper(), r["generic_key"].replace("/", "; "), f"{i:05d}-0001-01"
+            hcpcs = "J0000" if r["cost_scope"] == "Part B and D" and i % 4 == 0 else ""
+            leaves = name.startswith("XARELTO")
+            w.writerow([y, name, ing, ndc[:10], ndc, "", hcpcs, f"1/1/{y}", f"12/31/{y}", f"${p:,.2f}", "", "", "", "", "",
+                        "11/23/2026", "Deselect" if leaves else "End Date", "sample"])
+            if not leaves:
+                w.writerow([y, name, ing, ndc[:10], ndc, "", hcpcs, f"1/1/{y + 1}", "", f"${p * 1.027:,.2f}", "", "", "", "", "",
+                            "11/23/2026", "Inflation", "sample"])
+        w.writerow([2028, "XOLAIR", "OMALIZUMAB", "", "", "", "J2357", "", "", "", "", "", "", "", "",
+                    "11/23/2026", "Deselection Determination", "sample"])
+
+
 if __name__ == "__main__":
     root = Path(sys.argv[1]).resolve()
     if "--env" in sys.argv:
         urls = ",".join(f"{p.stem.split('_')[1]}={p}" for p in sorted(root.glob("nadac_*.csv")))
         print(f"export CMS_API={root}/cms DATAGOV_SEARCH={root}/datagov.json NADAC_URLS={urls} "
-              f"OPENFDA_SHORTAGES={root}/shortages.json SAMPLE_DATA=1")
+              f"OPENFDA_SHORTAGES={root}/shortages.json CMS_MFP_FILE={root}/negotiated.csv SAMPLE_DATA=1")
         sys.exit()
     today = date.fromisoformat(sys.argv[2]) if len(sys.argv) > 2 else date.today()
     (root / "cms" / SPEND_ID).mkdir(parents=True, exist_ok=True)
@@ -190,4 +216,5 @@ if __name__ == "__main__":
                        "url": f"https://data.cms.gov/data-api/v1/dataset/{GEO_ID}/data"}]}]}}))
     nadac_files(root, today)
     (root / "shortages.json").write_text(json.dumps(shortages()))
+    negotiated_csv(root / "negotiated.csv")
     print(f"sample data written to {root}")

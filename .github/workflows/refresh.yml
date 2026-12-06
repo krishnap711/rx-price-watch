@@ -1,7 +1,7 @@
 name: Refresh data and deploy
 
-# Twice a day: pull the newest FDA shortage list, any new weekly pharmacy-price (NADAC) file
-# and any new Medicare release; save them to the `data` branch; rebuild the warehouse with
+# Twice a day: pull the newest FDA shortage list, any new weekly pharmacy-price (NADAC) file,
+# any new Medicare release and CMS's negotiated-price file; save them to the `data` branch; rebuild the warehouse with
 # every test, run the analysis and redeploy the website. If one source is down, the others
 # still refresh and the last saved copy of the failed one is used.
 on:
@@ -56,10 +56,16 @@ jobs:
         working-directory: pipeline
         run: python ingest_partd.py
 
+      - name: Medicare negotiated prices
+        id: negotiated
+        continue-on-error: true
+        working-directory: pipeline
+        run: python ingest_negotiated.py
+
       - name: Report sources that failed
-        if: steps.shortages.outcome == 'failure' || steps.nadac.outcome == 'failure' || steps.partd.outcome == 'failure'
+        if: steps.shortages.outcome == 'failure' || steps.nadac.outcome == 'failure' || steps.partd.outcome == 'failure' || steps.negotiated.outcome == 'failure'
         run: |
-          echo "::warning::A source failed today (shortages=${{ steps.shortages.outcome }}, nadac=${{ steps.nadac.outcome }}, partd=${{ steps.partd.outcome }}). The last saved copy is used."
+          echo "::warning::A source failed today (shortages=${{ steps.shortages.outcome }}, nadac=${{ steps.nadac.outcome }}, partd=${{ steps.partd.outcome }}, negotiated=${{ steps.negotiated.outcome }}). The last saved copy is used."
 
       - name: Save data branch
         run: scripts/data_branch.sh push
@@ -67,7 +73,7 @@ jobs:
       - name: Check every source has data
         id: ready
         run: |
-          for f in data/shortages/shortages.parquet data/partd/spending_by_drug.parquet data/partd/by_state.parquet; do
+          for f in data/shortages/shortages.parquet data/partd/spending_by_drug.parquet data/partd/by_state.parquet data/negotiated/mfp.parquet; do
             [ -f "$f" ] || { echo "::warning::missing $f, skipping the build"; echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0; }
           done
           ls data/nadac/year=*.parquet >/dev/null 2>&1 || { echo "::warning::no NADAC files yet"; echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0; }

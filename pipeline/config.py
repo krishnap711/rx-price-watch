@@ -21,6 +21,10 @@ DATAGOV_SEARCH = os.environ.get("DATAGOV_SEARCH", "https://catalog.data.gov/api/
 NADAC_YEARS = int(os.environ.get("NADAC_YEARS", 3))          # current year + previous ones
 NADAC_URLS = os.environ.get("NADAC_URLS")                    # "2025=/path.csv,2026=/path.csv" (offline)
 
+# Medicare negotiated prices: CMS keeps one data file at a fixed address and replaces it whenever
+# prices are announced, inflation-adjusted or ended. A .zip or a .csv path both work.
+CMS_MFP_FILE = os.environ.get("CMS_MFP_FILE", "https://www.cms.gov/files/zip/selected-drug-list-mfp-data-file.zip")
+
 # openFDA drug shortages (updated daily)
 OPENFDA_SHORTAGES = os.environ.get("OPENFDA_SHORTAGES", "https://api.fda.gov/drug/shortages.json")
 

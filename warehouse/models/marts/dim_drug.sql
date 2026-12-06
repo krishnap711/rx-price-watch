@@ -3,7 +3,7 @@ with keys as (
     select generic_key from {{ ref('stg_partd_spending') }}
     union select generic_key from {{ ref('int_nadac_products') }}
     union select matched_key from {{ ref('int_shortages_matched') }}
-    union select coalesce(medicare_key, generic_key) from {{ ref('mart_negotiated') }}
+    union select medicare_key from {{ ref('mart_negotiated') }} where first_price is not null
 ),
 cms_name as (
     select generic_key, arg_max(generic_name, total_spending) as name
@@ -60,7 +60,8 @@ left join brands b using (generic_key)
 left join latest l using (generic_key)
 left join nadac n using (generic_key)
 left join short s using (generic_key)
-left join (select coalesce(medicare_key, generic_key) as generic_key, price_year from {{ ref('mart_negotiated') }}) ng using (generic_key)
+left join (select medicare_key as generic_key, min(price_year) as price_year
+           from {{ ref('mart_negotiated') }} where first_price is not null group by 1) ng using (generic_key)
 left join medicare_any m using (generic_key)
 where k.generic_key is not null and k.generic_key <> ''
 ),

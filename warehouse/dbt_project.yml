@@ -27,7 +27,7 @@ seeds:
     +schema: seeds
     negotiated_drugs:
       +column_types: {negotiated_price_30day: double, list_price_30day: double, discount_pct: double,
-                      partd_gross_cost: double, partd_enrollees: double}
+                      gross_cost: double, enrollees: double, price_year: integer, list_price_year: integer, cost_year: integer}
 
 flags:
   send_anonymous_usage_stats: false

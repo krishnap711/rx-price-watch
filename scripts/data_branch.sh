@@ -20,7 +20,7 @@ case "${1:-}" in
     ;;
   push)
     export GIT_INDEX_FILE="$(mktemp -u)"
-    export GIT_AUTHOR_NAME="citibike-ops bot" GIT_AUTHOR_EMAIL="actions@users.noreply.github.com"
+    export GIT_AUTHOR_NAME="rx-price-watch bot" GIT_AUTHOR_EMAIL="actions@users.noreply.github.com"
     export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
     git --work-tree=data add -A .
     tree="$(git write-tree)"

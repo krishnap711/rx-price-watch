@@ -47,8 +47,13 @@ models:
         tests: [unique, not_null]
   - name: mart_negotiated
     tests:
+      - not_empty
+      - unique_combination: {columns: [price_year, drug_name]}
       # every negotiated drug should be found in Medicare's own data
       - share_at_least: {condition: "medicare_key is not null", min_pct: 90}
+    columns:
+      - name: status
+        tests: [{accepted_values: {values: ['in effect', 'upcoming', 'ended', 'not negotiated']}}]
   - name: mart_state_drugs
     tests:
       - unique_combination: {columns: [geo, generic_key]}

@@ -25,7 +25,7 @@ The site refreshes itself twice a day. Nobody has to run anything.
 | **Brand vs generic** | How much more do brands cost, and what could switching save? | Brand NADAC price vs its corresponding generic; Medicare brand units re-priced at the generic's average unit cost |
 | **Price moves** | Are pharmacy prices going up or down? | **Chained Jevons price index** (monthly, generic and brand); 4/13/52-week changes; spike rule: ≥50% in 13 weeks |
 | **Shortages** | Do prices jump when a shortage starts? | **Event study**: generic price change 13 weeks either side of the posting date, minus the change for all other generics, with a bootstrap 95% interval |
-| **Negotiated prices** | How big are the Medicare negotiated discounts? | CMS fact-sheet prices joined to Medicare's own spending data |
+| **Negotiated prices** | How big are the Medicare negotiated discounts, and what has changed since? | CMS's negotiated-price data file turned into one timeline per drug (start, yearly inflation steps, end dates, renegotiations), joined to fact-sheet list prices and Medicare's own spending; a dbt test checks the file against the announced prices |
 | **NJ & NY** | Which drugs cost Medicare the most here? | CMS Part D prescriber data by state |
 
 ## Architecture
@@ -36,8 +36,9 @@ flowchart LR
   B[CMS Part D by state<br/>yearly] --> P1
   C[Medicaid NADAC<br/>weekly pharmacy costs] --> P2[ingest_nadac.py]
   D[openFDA drug shortages<br/>daily] --> P3[ingest_shortages.py]
-  E[CMS negotiated prices<br/>dbt seed] --> W
-  P1 & P2 & P3 --> S[(Parquet<br/>data branch)]
+  E[CMS negotiated-price file<br/>when CMS updates it] --> P4[ingest_negotiated.py]
+  F[CMS fact sheets<br/>list prices, costs: dbt seed] --> W
+  P1 & P2 & P3 & P4 --> S[(Parquet<br/>data branch)]
   S --> W[dbt + DuckDB<br/>staging → intermediate → marts<br/>tests incl. match rates]
   W --> AN[analysis/run_analysis.py<br/>event study, findings, lookup files]
   AN --> J[JSON]
@@ -104,5 +105,5 @@ cd site && npm install && npm run dev
 
 ---
 
-Data: [CMS Medicare Part D](https://data.cms.gov/), [Medicaid NADAC](https://www.medicaid.gov/medicaid/prescription-drugs/pharmacy-pricing), [openFDA](https://open.fda.gov/apis/drug/drugshortages/), [CMS negotiated prices](https://www.cms.gov/priorities/medicare-prescription-drug-affordability/overview/medicare-drug-price-negotiation-program/selected-drugs-and-negotiated-prices). Not affiliated with any government agency. Not medical advice.
+Data: [CMS Medicare Part D](https://data.cms.gov/), [Medicaid NADAC](https://www.medicaid.gov/medicaid/prescription-drugs/pharmacy-pricing), [openFDA](https://open.fda.gov/apis/drug/drugshortages/), [CMS negotiated prices](https://www.cms.gov/initiatives/medicare-prescription-drug-affordability/overview/medicare-drug-price-negotiation-program/selected-drugs-negotiated-prices). Not affiliated with any government agency. Not medical advice.
 Built by [Krishna Patel](https://www.linkedin.com/in/krishnapatel711/).

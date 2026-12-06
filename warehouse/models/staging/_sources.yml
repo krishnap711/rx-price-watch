@@ -15,3 +15,6 @@ sources:
       - name: shortages
         description: FDA drug shortage records (openFDA).
         meta: {external_location: "read_parquet('{{ env_var('DATA_DIR', '../data') }}/shortages/shortages.parquet')"}
+      - name: mfp
+        description: Medicare negotiated prices, one row per drug package and price period (CMS selected-drug data file).
+        meta: {external_location: "read_parquet('{{ env_var('DATA_DIR', '../data') }}/negotiated/mfp.parquet')"}

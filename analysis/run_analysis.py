@@ -32,10 +32,10 @@ def clean(o):
         return None if (o is None or math.isnan(o) or math.isinf(o)) else round(float(o), 6)
     if isinstance(o, (pd.Timestamp,)):
         return o.date().isoformat() if not pd.isna(o) else None
-    if hasattr(o, "isoformat"):
-        return o.isoformat()
     if o is pd.NA or o is pd.NaT:
         return None
+    if hasattr(o, "isoformat"):
+        return o.isoformat()
     if isinstance(o, np.bool_):
         return bool(o)
     return o
@@ -71,7 +71,7 @@ def overview() -> dict:
                (select min(year) from marts.fct_partd_drug_year)                      as medicare_from,
                (select max(year) from marts.fct_partd_drug_year)                      as medicare_to,
                (select count(*) from marts.mart_shortages where status = 'Current')   as shortages_now,
-               (select count(*) from marts.mart_negotiated)                           as negotiated_drugs,
+               (select count(*) from marts.mart_negotiated where first_price is not null) as negotiated_drugs,
                (select max(year) from marts.mart_state_drugs)                         as state_year,
                (select max(last_updated) from marts.mart_shortages)                   as shortages_updated
     """).iloc[0].to_dict()
@@ -219,12 +219,25 @@ def shortages() -> dict:
 
 # ------------------------------------------------------------------ negotiated prices
 def negotiated() -> dict:
-    n = q("select * from marts.mart_negotiated order by price_year, partd_gross_cost desc")
-    res = {"drugs": records(n), "by_year": {}}
+    n = q("""select * exclude (drug_name, first_brand, ingredient, source_url, company)
+             from marts.mart_negotiated order by price_year, gross_cost desc nulls last, display_name""")
+    res = {"drugs": records(n), "by_year": {}, "cms_as_of": n.cms_as_of.max() if len(n) else None,
+           "built_on": pd.Timestamp.now().date().isoformat()}
     for y, g in n.groupby("price_year"):
-        res["by_year"][str(int(y))] = {"drugs": len(g), "gross_cost": float(g.partd_gross_cost.sum()),
-                                       "cost_year": int(g.cost_year.iloc[0]), "enrollees": float(g.partd_enrollees.sum()),
-                                       "median_discount": float(g.discount_pct.median())}
+        p = g[g.first_price.notna()]
+        known = p[p.gross_cost.notna()]
+        res["by_year"][str(int(y))] = {
+            "drugs": len(p), "part_b": int(p.is_part_b.sum()),
+            "not_negotiated": int((g.status == "not negotiated").sum()),
+            "left_program": int((p.end_reason == "left the program").sum()),
+            "renegotiated": int((p.end_reason == "renegotiated").sum()),
+            "starts_on": p.starts_on.min() if len(p) else None,
+            # Medicare's cost as CMS's fact sheet gives it, only when it covers every drug that year
+            "gross_cost": float(known.gross_cost.sum()) if len(known) == len(p) and len(p) else None,
+            "cost_year": int(known.cost_year.iloc[0]) if len(known) else None,
+            "cost_scope": known.cost_scope.iloc[0] if len(known) else None,
+            "median_discount": float(p.discount_pct.median()) if p.discount_pct.notna().any() else None,
+        }
     save("negotiated", res)
     return res
 
@@ -276,7 +289,7 @@ def lookup() -> None:
     mv_by = {k: g for k, g in mv.groupby("generic_key")}
     st_by = {k: g for k, g in st.groupby("generic_key")}
     sh_by = sh.set_index("generic_key").to_dict("index")
-    ng_by = ng.assign(k=ng.medicare_key.fillna(ng.generic_key)).set_index("k").to_dict("index")
+    ng_by = {k: records(g.sort_values("price_year")) for k, g in ng[ng.medicare_key.notna()].groupby("medicare_key")}
 
     def shard(name: str) -> str:
         c = name[:1].lower()
@@ -299,7 +312,7 @@ def lookup() -> None:
             "k": k, "n": r.display_name, "b": r.brand_names,
             "medicare": records(y[["year", "spending", "claims", "beneficiaries"]]) if y is not None else [],
             "products": prods[:40], "more_products": max(0, len(prods) - 40),
-            "shortage": clean(sh_by.get(k)), "negotiated": clean(ng_by.get(k)),
+            "shortage": clean(sh_by.get(k)), "negotiated": ng_by.get(k, []),
             "states": records(st_by[k]) if k in st_by else [],
         }
         sk = shard(r.display_name)
@@ -370,9 +383,20 @@ def findings(o, sp, ge, pr, sh, ng, st) -> None:
         f.append(f"Across {es['events']} shortages, generic prices moved a median {es['median_excess_pct']:+.1f}% versus other generics "
                  f"in the {sh['event_window_weeks']} weeks either side of the shortage being posted "
                  f"(95% interval {lo:+.1f}% to {hi:+.1f}%{'' if sig else ', so no clear effect'}).")
-    for y, b in ng["by_year"].items():
-        f.append(f"From {y}, Medicare's negotiated prices cover {b['drugs']} drugs that cost Part D {money(b['gross_cost'])} in "
-                 f"{b['cost_year']}, at a median {b['median_discount']:.0f}% below list price.")
+    for i, (y, b) in enumerate(ng["by_year"].items()):
+        if not b["drugs"]:
+            continue
+        line = (f"From {y}, Medicare has negotiated prices for {b['drugs']} {'more ' if i else ''}"
+                f"{'drug' if b['drugs'] == 1 else 'drugs'}")
+        if b["gross_cost"]:
+            line += f" that cost Medicare {money(b['gross_cost'])} in {b['cost_year']}"
+        if b["median_discount"] is not None:
+            line += f", at a median {b['median_discount']:.0f}% below list price"
+        line += "."
+        if b["left_program"]:
+            line += (f" {b['left_program']} of them {'leaves' if b['left_program'] == 1 else 'leave'} the program early, "
+                     "usually because a generic or biosimilar arrives.")
+        f.append(line)
     save("findings", {"findings": f})
     print("\n".join("• " + x for x in f))
 

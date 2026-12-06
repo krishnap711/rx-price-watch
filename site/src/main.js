@@ -31,7 +31,13 @@ const f = {
     if (a >= 1e3 && short) return `${s}$${(a / 1e3).toFixed(0)}K`;
     return `${s}$${Math.round(a).toLocaleString("en-US")}`;
   },
-  pct: (x, sign = false, d = 0) => (x == null || !isFinite(x) ? "–" : `${sign && x > 0 ? "+" : ""}${x.toFixed(d)}%`),
+  // exact dollars and cents for prices set by law ($231, $237.25)
+  exact: (x) => (x == null || !isFinite(x) ? "–" : "$" + x.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(x) ? 0 : 2, maximumFractionDigits: 2 })),
+  pct: (x, sign = false, d = 0) => {
+    if (x == null || !isFinite(x)) return "–";
+    const r = Number(x.toFixed(d)) || 0;   // a change that rounds to zero shows as 0%, never -0%
+    return `${sign && r > 0 ? "+" : ""}${r.toFixed(d)}%`;
+  },
   x: (r) => (r == null ? "–" : r >= 10 ? `${Math.round(r)}× the price` : `${r.toFixed(1)}× the price`),
   date: (s, o = { month: "short", day: "numeric", year: "numeric" }) => (s ? new Date(`${String(s).slice(0, 10)}T12:00:00`).toLocaleDateString("en-US", o) : "–"),
 };
@@ -259,7 +265,7 @@ function shortages(sh) {
       const clamp = (v) => Math.max(lo - pad, Math.min(hi + pad, v));
       const edge = vals.filter((v) => v < lo - pad || v > hi + pad).length;
       el.replaceChildren(Plot.plot({
-        width: W, height: 240, marginLeft: 20, marginRight: 20, style: plotStyle(), x: { label: `price change vs other generics (%)${edge ? ` · ${edge} outlier${edge === 1 ? "" : "s"} pinned to the edge` : ""} →`, grid: true, ticks: narrow(W) ? 4 : 8, domain: [lo - pad, hi + pad] }, y: { axis: null, domain: [-1, 1] },
+        width: W, height: 240, marginLeft: 20, marginRight: 20, style: plotStyle(), x: { label: narrow(W) ? "vs other generics (%) →" : `price change vs other generics (%)${edge ? ` · ${edge} outlier${edge === 1 ? "" : "s"} pinned to the edge` : ""} →`, grid: true, ticks: narrow(W) ? 4 : 8, domain: [lo - pad, hi + pad] }, y: { axis: null, domain: [-1, 1] },
         marks: [
           Plot.rectX([es], { x1: (d) => clamp(d.ci[0]), x2: (d) => clamp(d.ci[1]), y1: -0.9, y2: 0.9, fill: css("--s1"), fillOpacity: 0.12 }),
           Plot.ruleX([0], { stroke: css("--axis") }),
@@ -268,6 +274,7 @@ function shortages(sh) {
           Plot.ruleX([es.median_excess_pct], { stroke: css("--ink"), strokeWidth: 2, strokeDasharray: "4 3" }),
         ],
       }));
+      if (narrow(W) && edge) el.insertAdjacentHTML("beforeend", `<p class="sub">${edge} outlier${edge === 1 ? "" : "s"} pinned to the edge.</p>`);
     });
   } else {
     $("event-sub").textContent = `Not enough shortages with ${sh.event_window_weeks} weeks of pharmacy prices on both sides yet (${es.events} so far). This fills in as the price history grows.`;
@@ -276,37 +283,41 @@ function shortages(sh) {
 
 // ------------------------------------------------------------------ 05 negotiated
 function negotiated(ng) {
-  const years = Object.keys(ng.by_year).sort();
+  const priced = ng.drugs.filter((d) => d.first_price != null);
+  const years = Object.keys(ng.by_year).filter((y) => ng.by_year[y].drugs).sort();
+  if (!years.length) { $("negotiated").hidden = true; return; }
+  const day = (d) => f.date(d, { month: "short", day: "numeric", year: "numeric" });
   $("negotiated-lede").innerHTML = years.map((y) => { const b = ng.by_year[y];
-    return `From <b>${y}</b>: <b>${b.drugs}</b> drugs that cost Medicare Part D <b>${f.money(b.gross_cost)}</b> in ${b.cost_year}, a median <b>${f.pct(b.median_discount)}</b> below list price.`; }).join(" ");
-  const all = ng.drugs.map((d) => d.discount_pct).sort((a, b) => a - b);
-  if (all.length) stat("negotiated-stat", `−${f.pct(all[Math.floor((all.length - 1) / 2)])}`, `median discount off list price across ${all.length} drugs`);
+    return `From <b>${y}</b>: <b>${b.drugs}</b> drug${b.drugs === 1 ? "" : "s"}${b.part_b ? ` (${b.part_b} also given in doctors' offices under Part B)` : ""}${b.gross_cost ? ` that cost Medicare <b>${f.money(b.gross_cost)}</b> in ${b.cost_year}` : ""}${b.median_discount != null ? `, a median <b>${f.pct(b.median_discount)}</b> below list price` : ""}.`; }).join(" ");
+  const disc = priced.map((d) => d.discount_pct).filter((v) => v != null).sort((a, b) => a - b);
+  if (disc.length) stat("negotiated-stat", `−${f.pct(disc[Math.floor((disc.length - 1) / 2)])}`, `median discount off list price across ${disc.length} drugs`);
   $("neg-switch").innerHTML = years.map((y, i) => `<button type="button" data-y="${y}" class="${i === 0 ? "on" : ""}">Prices from ${y}</button>`).join("");
   let current = years[0];
   const show = () => {
-    const rows = ng.drugs.filter((d) => String(d.price_year) === current).sort((a, b) => b.list_price_30day - a.list_price_30day);
-    $("neg-sub").textContent = `Source: CMS. List price is the ${rows[0]?.list_price_year} list price for a 30-day supply. Log scale. Tap a drug for details.`;
+    const rows = priced.filter((d) => String(d.price_year) === current).sort((a, b) => (b.list_price_30day ?? b.first_price) - (a.list_price_30day ?? a.first_price));
+    const listYear = rows.find((r) => r.list_price_year)?.list_price_year;
+    $("neg-sub").textContent = `Source: CMS. 30-day supply. Negotiated price when it starts on ${day(ng.by_year[current].starts_on)}${listYear ? `; list price is the ${listYear} list price` : ""}. Log scale. Tap a drug for details.`;
     const el = $("chart-negotiated"), W = el.clientWidth || 900, nw = narrow(W);
-    const long = rows.flatMap((d) => [{ ...d, who: "List price", v: d.list_price_30day }, { ...d, who: "Negotiated", v: d.negotiated_price_30day }]);
-    const lo = Math.min(...rows.map((r) => r.negotiated_price_30day)), hi = Math.max(...rows.map((r) => r.list_price_30day));
+    const long = rows.flatMap((d) => [d.list_price_30day ? { ...d, who: "List price", v: d.list_price_30day } : null, { ...d, who: "Negotiated", v: d.first_price }].filter(Boolean));
+    const lo = Math.min(...rows.map((r) => r.first_price)), hi = Math.max(...rows.map((r) => r.list_price_30day ?? r.first_price));
+    const note = (d) => [d.discount_pct != null ? `−${d.discount_pct}%` : "", d.ends_on && !nw ? `ends ${f.date(d.ends_on, { month: "short", year: "numeric" })}` : ""].filter(Boolean).join(" · ");
     el.replaceChildren(Plot.plot({
-      width: W, height: 40 + rows.length * (nw ? 44 : 28), marginLeft: nw ? 10 : Math.min(220, W * 0.36), marginRight: 52, marginTop: nw ? 22 : 10, style: plotStyle(),
-      x: { type: "log", label: "30-day supply ($, log scale)", grid: true, tickFormat: (v) => f.usd(v),
+      width: W, height: 40 + rows.length * (nw ? 44 : 28), marginLeft: nw ? 10 : Math.min(220, W * 0.36), marginRight: nw ? 60 : 130, marginTop: nw ? 22 : 10, style: plotStyle(),
+      x: { type: "log", label: null, grid: true, tickFormat: (v) => f.usd(v),
         ticks: [10, 30, 100, 300, 1000, 3000, 10000, 30000].filter((t) => t >= lo / 1.5 && t <= hi * 1.5 && (!nw || [10, 100, 1000, 10000].includes(t))) },
-      y: { label: null, domain: rows.map((d) => d.drug_name), axis: nw ? null : "left" },
+      y: { label: null, domain: rows.map((d) => d.display_name), axis: nw ? null : "left" },
       marks: [
-        ...rowLabels(rows, "drug_name", W),
-        Plot.link(rows, { y1: "drug_name", y2: "drug_name", x1: "negotiated_price_30day", x2: "list_price_30day", stroke: css("--axis"), strokeWidth: 2 }),
-        Plot.dot(long, { y: "drug_name", x: "v", r: 5.5, fill: (d) => (d.who === "List price" ? css("--s3") : css("--s1")), stroke: css("--surface"), strokeWidth: 1.5, tip: true,
-          title: (d) => `${d.drug_name} (${d.conditions})\n${d.who}: ${f.usd(d.v)}\n${d.discount_pct}% lower` }),
-        Plot.text(rows, { y: "drug_name", x: "list_price_30day", text: (d) => `−${d.discount_pct}%`, dx: 10, textAnchor: "start", fill: css("--ink-2"), fontSize: 11 }),
+        ...rowLabels(rows, "display_name", W),
+        Plot.link(rows.filter((d) => d.list_price_30day), { y1: "display_name", y2: "display_name", x1: "first_price", x2: "list_price_30day", stroke: css("--axis"), strokeWidth: 2 }),
+        Plot.dot(long, { y: "display_name", x: "v", r: 5.5, fill: (d) => (d.who === "List price" ? css("--s3") : css("--s1")), stroke: css("--surface"), strokeWidth: 1.5, tip: true,
+          title: (d) => `${d.display_name}${d.conditions ? ` (${d.conditions})` : ""}\n${d.who}: ${f.usd(d.v)}${d.discount_pct != null ? `\n${d.discount_pct}% lower` : ""}${d.ends_on ? `\nNegotiated price ends ${day(d.ends_on)} (${d.end_reason})` : ""}` }),
+        Plot.text(rows, { y: "display_name", x: (d) => d.list_price_30day ?? d.first_price, text: note, dx: 10, textAnchor: "start", fill: css("--ink-2"), fontSize: 11 }),
       ],
     }));
     el.insertAdjacentHTML("afterbegin", legend([[css("--s3"), "List price"], [css("--s1"), "Negotiated price"]]));
-    // rows are clickable through their dots/labels
     el.querySelectorAll("circle, text").forEach((t) => {
-      const name = t.textContent && rows.find((x) => x.drug_name === t.textContent) ? t.textContent : null;
-      if (name) { t.style.cursor = "pointer"; t.addEventListener("click", () => { const r = rows.find((x) => x.drug_name === name); openDrug(r?.medicare_key || r?.generic_key); }); }
+      const r = rows.find((x) => x.display_name === t.textContent);
+      if (r) { t.style.cursor = "pointer"; t.addEventListener("click", () => openDrug(r.medicare_key)); }
     });
   };
   chart(show);
@@ -314,6 +325,31 @@ function negotiated(ng) {
     const b = e.target.closest("button"); if (!b) return;
     $("neg-switch").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); current = b.dataset.y; show();
   });
+
+  // changes CMS has made since announcing the prices, all read from CMS's data file
+  const items = [];
+  const raised = priced.filter((d) => d.latest_price && d.first_price && d.latest_price > d.first_price + 0.005 && !d.ends_on);
+  if (raised.length) {
+    const top = raised.sort((a, b) => b.latest_price / b.first_price - a.latest_price / a.first_price)[0];
+    items.push(`<b>Inflation adjustments.</b> ${raised.length} negotiated price${raised.length === 1 ? " rises" : "s rise"} each January with inflation, for example ${esc(top.display_name)}: ${f.exact(top.first_price)} when it starts, ${f.exact(top.latest_price)} from ${day(top.latest_price_from)}.`);
+  }
+  // drugs leaving the program, grouped by the day their negotiated price stops
+  const leaving = {};
+  for (const d of priced.filter((x) => x.end_reason === "left the program")) (leaving[d.ends_on] ??= []).push(d);
+  const ends = Object.keys(leaving).sort();
+  if (ends.length) items.push(`<b>Leaving the program</b>, usually because a generic or biosimilar arrives: ${ends.map((e) =>
+    `${leaving[e].map((d) => esc(d.display_name.replace(/; /g, " / "))).join(", ")} (negotiated price ${e < (ng.built_on || "") ? "ended" : "ends"} ${day(e)})`).join("; ")}.`);
+  for (const d of priced.filter((x) => x.end_reason === "renegotiated")) {
+    const next = priced.find((x) => x.medicare_key === d.medicare_key && x.price_year > d.price_year);
+    items.push(`<b>${esc(d.display_name)}</b> was renegotiated: ${f.exact(d.first_price)} until ${day(d.ends_on)}${next ? `, then ${f.exact(next.first_price)} from ${day(next.starts_on)}` : ""}.`);
+  }
+  const none = ng.drugs.filter((x) => x.status === "not negotiated");
+  if (none.length) items.push(`<b>Selected but no price set:</b> ${none.map((d) => `${esc(d.display_name.replace(/; /g, " / "))} (${d.price_year})`).join(", ")}. ${none.length === 1 ? "It" : "They"} left the program before negotiation ended.`);
+  if (items.length) {
+    $("neg-changes-card").hidden = false;
+    $("neg-changes-sub").textContent = `From CMS's negotiated-price data file${ng.cms_as_of ? `, last updated ${day(ng.cms_as_of)}` : ""}. Checked twice a day.`;
+    $("neg-changes").innerHTML = items.map((t) => `<li>${t}</li>`).join("");
+  }
 }
 
 // ------------------------------------------------------------------ 06 states
@@ -353,7 +389,7 @@ function method(ov, q) {
     { s: "openFDA drug shortages", c: "Current and resolved shortages", u: "daily", l: f.date(ov.shortages_updated) },
     { s: "CMS Part D spending by drug", c: `National spending, ${ov.medicare_to - ov.medicare_from + 1} years`, u: "yearly", l: `${ov.medicare_from}–${ov.medicare_to}` },
     { s: "CMS Part D by geography", c: "Spending by state", u: "yearly", l: String(ov.state_year) },
-    { s: "CMS negotiated prices", c: "Maximum fair prices", u: "each cycle", l: `${f.n(ov.negotiated_drugs)} drugs` },
+    { s: "CMS negotiated prices", c: "Maximum fair prices", u: "as CMS updates", l: `${f.n(ov.negotiated_drugs)} drugs` },
   ]);
   table($("table-quality"), [{ label: "Source", key: "source" }, { label: "Outcome", key: "outcome" }, { label: "Rows", key: "n", num: true, fmt: f.n }], q);
   $("foot").innerHTML = `Built by <a href="https://www.linkedin.com/in/krishnapatel711/" target="_blank" rel="noopener">Krishna Patel</a> · Data: CMS, Medicaid.gov, openFDA (public domain) · Site rebuilt ${f.date(ov.built_at)} · Not affiliated with any government agency. Not medical advice.`;

@@ -219,14 +219,48 @@ function spark(series, up) {
 
 function median(a) { const s = a.filter((x) => x != null && isFinite(x)).sort((x, y) => x - y); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; }
 
+// the negotiated price that matters now: the one in effect, else the next to start, else the last
+function negotiation(list) {
+  const priced = (list || []).filter((n) => n.first_price != null);
+  return priced.find((n) => n.status === "in effect") || priced.find((n) => n.status === "upcoming") || priced[priced.length - 1] || null;
+}
+
+function negotiationNote(list, f) {
+  const n = negotiation(list), day = (x) => f.date(x, { month: "short", day: "numeric", year: "numeric" });
+  if (!n) {
+    const no = (list || []).find((x) => x.status === "not negotiated");
+    return no ? `Medicare selected ${esc(no.display_name)} for price negotiation for ${no.price_year}, but no price was set because it left the program first.` : null;
+  }
+  const parts = n.is_part_b ? "Medicare Part B and Part D" : "Medicare Part D";
+  const price = n.status === "in effect" && n.price_now != null ? n.price_now : n.first_price;
+  let t = n.status === "upcoming"
+    ? `From <b>${day(n.starts_on)}</b>, Medicare's negotiated price for ${esc(n.display_name)} is <b>${f.exact(price)}</b> for a 30-day supply`
+    : n.status === "ended"
+      ? `Medicare's negotiated price for ${esc(n.display_name)} (${f.exact(n.first_price)} for a 30-day supply) ended on ${day(n.ends_on)}`
+      : `Medicare's negotiated price for ${esc(n.display_name)} is <b>${f.exact(price)}</b> for a 30-day supply`;
+  if (n.status !== "ended" && n.list_price_30day) t += `, versus a ${n.list_price_year} list price of ${f.exact(n.list_price_30day)} (${n.discount_pct}% lower)`;
+  t += `. It applies to people with ${parts}.`;
+  // the next scheduled change: for an upcoming price, the one after it starts
+  const step = n.status === "upcoming"
+    ? (n.latest_price > n.first_price + 0.005 ? { p: n.latest_price, d: n.latest_price_from } : null)
+    : (n.next_price != null && Math.abs(n.next_price - price) > 0.005 ? { p: n.next_price, d: n.next_price_from } : null);
+  if (step) t += ` With the yearly inflation adjustment it ${step.p > price ? "rises" : "changes"} to ${f.exact(step.p)} on ${day(step.d)}.`;
+  const next = (list || []).find((x) => x.first_price != null && x.price_year > n.price_year);
+  if (n.ends_on && n.status !== "ended") t += n.end_reason === "renegotiated" && next
+    ? ` It was renegotiated: ${f.exact(next.first_price)} from ${day(next.starts_on)}.`
+    : ` It ends on ${day(n.ends_on)}, because the drug leaves the program (usually when a generic or biosimilar arrives).`;
+  return t;
+}
+
 function card(d, f) {
+  const ng = negotiation(d.negotiated);
   const gens = d.products.filter((p) => p.c === "G"), brands = d.products.filter((p) => p.c === "B");
   const cheapest = [...d.products].sort((a, b) => a.p - b.p)[0];
   const med52 = median(d.products.map((p) => p.p52));
   const lastM = d.medicare[d.medicare.length - 1];
   const badges = [
     d.shortage ? `<span class="badge short">${d.shortage.status === "Current" ? "In shortage now" : "To be discontinued"}</span>` : "",
-    d.negotiated ? `<span class="badge neg">Medicare negotiated price from ${d.negotiated.price_year}</span>` : "",
+    ng ? `<span class="badge neg">${ng.status === "ended" ? "Negotiated price ended" : ng.status === "upcoming" ? `Medicare negotiated price from ${ng.price_year}` : "Medicare negotiated price"}</span>` : "",
     gens.length ? '<span class="badge gen">Generic available</span>' : "",
     d.products.some((p) => p.spike) ? '<span class="badge spike">Recent price spike</span>' : "",
   ].join("");
@@ -242,7 +276,8 @@ function card(d, f) {
   if (d.shortage) notes.push(d.shortage.status === "Current"
     ? `The FDA has listed this medicine in shortage since <b>${f.date(d.shortage.first_posted)}</b>. Some forms or strengths may be hard to find, so it can help to call your pharmacy ahead.`
     : `A manufacturer has told the FDA a version of this medicine will be discontinued.`);
-  if (d.negotiated) notes.push(`From <b>${d.negotiated.price_year}</b>, Medicare's negotiated price for ${esc(d.negotiated.drug_name)} is <b>${f.usd(d.negotiated.negotiated_price_30day)}</b> for a 30-day supply, versus a list price of ${f.usd(d.negotiated.list_price_30day)} in ${d.negotiated.list_price_year} (${d.negotiated.discount_pct}% lower). It applies to people with Medicare Part D.`);
+  const ngNote = negotiationNote(d.negotiated, f);
+  if (ngNote) notes.push(ngNote);
   if (lastM) notes.push(`Medicare Part D spent <b>${f.money(lastM.spending)}</b> on it in ${lastM.year}, across <b>${f.n(lastM.claims)}</b> prescriptions.`);
   if (!d.products.length) notes.push("There is no retail pharmacy price for it in NADAC. It may be given in clinics or hospitals, or not sold through retail pharmacies.");
 
@@ -250,7 +285,9 @@ function card(d, f) {
     cheapest ? tile("Lowest pharmacy cost", f.usd(cheapest.p), `${esc(cheapest.d)} · ${UNIT[cheapest.u] ?? cheapest.u}`) : "",
     med52 != null ? tile("Price change, 1 year", f.pct(med52, true), "median across its products", med52 > 1 ? "up" : med52 < -1 ? "down" : "") : "",
     lastM ? tile(`Medicare spending ${lastM.year}`, f.money(lastM.spending, true), `${f.n(lastM.beneficiaries)} people`) : "",
-    d.negotiated ? tile(`Negotiated price ${d.negotiated.price_year}`, f.usd(d.negotiated.negotiated_price_30day), `30-day supply · list ${f.usd(d.negotiated.list_price_30day)}`) : "",
+    ng && ng.status !== "ended" ? tile(ng.status === "upcoming" ? `Negotiated price from ${ng.price_year}` : "Negotiated price now",
+      f.exact(ng.status === "in effect" && ng.price_now != null ? ng.price_now : ng.first_price),
+      `30-day supply${ng.list_price_30day ? ` · list ${f.usd(ng.list_price_30day)}` : ""}`) : "",
   ].join("");
 
   const rowsHtml = d.products.map((p) => `<tr>

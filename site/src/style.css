@@ -345,3 +345,6 @@ tr.click { cursor: pointer; } tr.click:hover td { background: var(--wash); }
 .chart-notes { margin: .6rem 0 0; padding-left: 1.3rem; font-size: .82rem; color: var(--ink-2); line-height: 1.45; }
 .chart-notes li { margin: .15rem 0; }
 .chart-notes b { color: var(--ink); font-weight: 600; margin-right: .25rem; }
+
+.changes { margin: .4rem 0 0; padding-left: 1.1rem; display: grid; gap: .45rem; font-size: .92rem; line-height: 1.5; }
+.changes b { font-weight: 600; }
