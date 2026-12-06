@@ -200,7 +200,7 @@ function prices(pr) {
   $("spikes-title").textContent = pr.spike_count ? `${f.n(pr.spike_count)} price spikes in the last 13 weeks` : "No price spikes in the last 13 weeks";
   $("spikes-sub").textContent = `Products whose pharmacy cost rose ${pr.spike_pct}% or more in 13 weeks (ignoring items under 5¢ a unit). Tap for details.`;
   const cols = (key, label) => [
-    { label: "Product", html: (r) => `<b>${esc(r.description)}</b>${r.classification === "B" ? ' <span class="badge gen">brand</span>' : ""}` },
+    { label: "Product", html: (r) => `<b>${esc(r.description)}</b>${r.classification === "B" ? ' <span class="badge gen">brand</span>' : ""}${r.is_otc ? ' <span class="badge">OTC</span>' : ""}` },
     { label: "Now", key: "price", num: true, fmt: f.usd },
     { label, key, num: true, fmt: (v) => f.pct(v, true), cls: (r) => (r[key] > 0 ? "pos" : "neg") },
   ];

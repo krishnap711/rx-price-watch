@@ -33,7 +33,7 @@ models:
   - name: mart_price_moves
     tests:
       - not_empty
-      - unique_combination: {columns: [description, pricing_unit]}
+      - unique_combination: {columns: [product_id]}
     columns:
       - name: price
         tests: [not_null, dbt_utils_free_positive_or_null]

@@ -2,7 +2,7 @@ version: 2
 models:
   - name: int_nadac_products
     tests:
-      - unique_combination: {columns: [description, pricing_unit]}
+      - unique_combination: {columns: [product_id]}
       # most pharmacy products should map to a medicine Medicare knows
       - share_at_least: {condition: "match_method <> 'unmatched'", min_pct: 50, config: {severity: warn}}
     columns:

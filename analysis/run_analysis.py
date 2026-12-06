@@ -151,12 +151,12 @@ def prices() -> dict:
         "median_change_52w": float(ok.pct_52w.median()) if len(ok) else None,
         "spike_pct": SPIKE_PCT,
         "spikes": records(mv[mv.is_spike].sort_values("pct_13w", ascending=False).head(30)[
-            ["description", "display_name", "generic_key", "classification", "pricing_unit", "price", "price_13w", "pct_13w", "pct_52w"]]),
+            ["description", "display_name", "generic_key", "classification", "is_otc", "pricing_unit", "price", "price_13w", "pct_13w", "pct_52w"]]),
         "spike_count": int(mv.is_spike.sum()),
         "biggest_up_52w": records(ok.sort_values("pct_52w", ascending=False).head(15)[
-            ["description", "display_name", "generic_key", "classification", "pricing_unit", "price", "price_52w", "pct_52w"]]),
+            ["description", "display_name", "generic_key", "classification", "is_otc", "pricing_unit", "price", "price_52w", "pct_52w"]]),
         "biggest_down_52w": records(ok.sort_values("pct_52w").head(15)[
-            ["description", "display_name", "generic_key", "classification", "pricing_unit", "price", "price_52w", "pct_52w"]]),
+            ["description", "display_name", "generic_key", "classification", "is_otc", "pricing_unit", "price", "price_52w", "pct_52w"]]),
     }
     save("prices", res)
     return res
@@ -171,12 +171,12 @@ def shortages() -> dict:
     # For each shortage medicine: median price change of its generic products from 13 weeks
     # before posting to 13 weeks after, minus the same change for all other generic products
     # over the same dates (so general price drift is removed).
-    w = q("""select w.as_of_date, w.description, w.nadac_per_unit as p, p.generic_key
-             from staging.stg_nadac_weekly w join intermediate.int_nadac_products p using (description, product_key, pricing_unit)
+    w = q("""select w.as_of_date, w.product_id, w.nadac_per_unit as p, p.generic_key
+             from staging.stg_nadac_weekly w join intermediate.int_nadac_products p using (product_id)
              where w.classification = 'G'""")
     w["as_of_date"] = pd.to_datetime(w.as_of_date)
-    piv = w.pivot_table(index="as_of_date", columns="description", values="p", aggfunc="median").sort_index()
-    key_of = w.drop_duplicates("description").set_index("description").generic_key
+    piv = w.pivot_table(index="as_of_date", columns="product_id", values="p", aggfunc="median").sort_index()
+    key_of = w.drop_duplicates("product_id").set_index("product_id").generic_key
     allsh = q("""select matched_key as generic_key, min(initial_posting_date) as posted
                  from intermediate.int_shortages_matched group by 1""")
     events = []
@@ -261,14 +261,14 @@ def lookup() -> None:
     d = q("select * from marts.dim_drug")
     yrs = q("select generic_key, year, spending, claims, beneficiaries from marts.fct_partd_drug_year order by year")
     mv = q("select * from marts.mart_price_moves")
-    mon = q("select description, pricing_unit, month, price from intermediate.int_nadac_monthly order by month")
-    gap = q("select description, generic_price, price_ratio from marts.mart_brand_generic_gap")
+    mon = q("select product_id, month, price from intermediate.int_nadac_monthly order by month")
+    gap = q("select product_id, generic_price, price_ratio from marts.mart_brand_generic_gap")
     sh = q("select * from marts.mart_shortages")
     ng = q("select * from marts.mart_negotiated")
     st = q("select geo, generic_key, drug_cost, beneficiaries, cost_per_beneficiary, rank_in_geo from marts.mart_state_drugs")
     yrs_by = {k: g for k, g in yrs.groupby("generic_key")}
-    mon_by = {k: g for k, g in mon.groupby(["description", "pricing_unit"])}
-    gap_by = gap.set_index("description").to_dict("index")
+    mon_by = {k: g for k, g in mon.groupby("product_id")}
+    gap_by = gap.set_index("product_id").to_dict("index")
     mv_by = {k: g for k, g in mv.groupby("generic_key")}
     st_by = {k: g for k, g in st.groupby("generic_key")}
     sh_by = sh.set_index("generic_key").to_dict("index")
@@ -283,8 +283,8 @@ def lookup() -> None:
         k = r.generic_key
         prods = []
         for p in (mv_by.get(k, pd.DataFrame()).itertuples() if k in mv_by else []):
-            series = mon_by.get((p.description, p.pricing_unit))
-            g = gap_by.get(p.description, {})
+            series = mon_by.get(p.product_id)
+            g = gap_by.get(p.product_id, {})
             prods.append({"d": p.description, "u": p.pricing_unit, "c": p.classification, "otc": bool(p.is_otc),
                           "p": p.price, "p52": p.pct_52w, "p13": p.pct_13w, "spike": bool(p.is_spike),
                           "gp": g.get("generic_price"), "gr": g.get("price_ratio"),
@@ -313,11 +313,11 @@ def lookup() -> None:
 def hero_lines(n: int = 450) -> None:
     """Price paths of a random sample of products with a full history, each divided by its
     first price, for the animated background of the page header."""
-    m = q("select description, pricing_unit, month, price from intermediate.int_nadac_monthly order by month")
+    m = q("select product_id, month, price from intermediate.int_nadac_monthly order by month")
     if m.empty:
         save("hero_lines", {"months": [], "lines": []}); return
     months = sorted(m.month.unique())
-    piv = m.pivot_table(index=["description", "pricing_unit"], columns="month", values="price")
+    piv = m.pivot_table(index="product_id", columns="month", values="price")
     full = piv.dropna(thresh=int(len(months) * 0.9))
     full = full.T.ffill().bfill().T
     pick = full.sample(min(n, len(full)), random_state=1) if len(full) else full

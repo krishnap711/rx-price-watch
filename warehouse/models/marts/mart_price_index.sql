@@ -3,8 +3,8 @@
 -- both that month and the month before. Changes beyond 5x either way are treated as data errors.
 with rel as (
     select classification, month,
-           price / lag(price) over (partition by description, pricing_unit order by month) as r,
-           datediff('month', lag(month) over (partition by description, pricing_unit order by month), month) as gap
+           price / lag(price) over (partition by product_id order by month) as r,
+           datediff('month', lag(month) over (partition by product_id order by month), month) as gap
     from {{ ref('int_nadac_monthly') }}
     where classification in ('B', 'G')
 ),

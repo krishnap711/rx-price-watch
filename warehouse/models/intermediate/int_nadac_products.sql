@@ -1,9 +1,7 @@
 -- One row per NADAC drug product, resolved to a medicine (generic_key) and how it was matched.
 with products as (
-    select description, product_key, pricing_unit,
-           arg_max(classification, as_of_date) as classification,
-           bool_or(is_otc)                       as is_otc,
-           max(as_of_date)                       as last_seen
+    select product_id, description, product_key, pricing_unit, classification, classification_detail, is_otc,
+           max(as_of_date) as last_seen
     from {{ ref('stg_nadac_weekly') }}
     group by all
 )
