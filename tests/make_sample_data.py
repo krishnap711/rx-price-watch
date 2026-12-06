@@ -204,7 +204,7 @@ if __name__ == "__main__":
     if "--env" in sys.argv:
         urls = ",".join(f"{p.stem.split('_')[1]}={p}" for p in sorted(root.glob("nadac_*.csv")))
         print(f"export CMS_API={root}/cms DATAGOV_SEARCH={root}/datagov.json NADAC_URLS={urls} "
-              f"OPENFDA_SHORTAGES={root}/shortages.json CMS_MFP_FILE={root}/negotiated.csv SAMPLE_DATA=1")
+              f"OPENFDA_SHORTAGES={root}/shortages.json CMS_MFP_FILE={root}/negotiated.csv CMS_CATALOG={root}/data.json SAMPLE_DATA=1")
         sys.exit()
     today = date.fromisoformat(sys.argv[2]) if len(sys.argv) > 2 else date.today()
     (root / "cms" / SPEND_ID).mkdir(parents=True, exist_ok=True)
@@ -214,6 +214,9 @@ if __name__ == "__main__":
     (root / "datagov.json").write_text(json.dumps({"result": {"results": [{"title": "Medicare Part D Prescribers - by Geography and Drug",
         "resources": [{"name": "Medicare Part D Prescribers - by Geography and Drug : 2023-12-31",
                        "url": f"https://data.cms.gov/data-api/v1/dataset/{GEO_ID}/data"}]}]}}))
+    (root / "data.json").write_text(json.dumps({"dataset": [{"title": "Medicare Part D Prescribers - by Geography and Drug",
+        "distribution": [{"title": "Medicare Part D Prescribers - by Geography and Drug : 2023-12-31",
+                          "accessURL": f"https://data.cms.gov/data-api/v1/dataset/{GEO_ID}/data"}]}]}))
     nadac_files(root, today)
     (root / "shortages.json").write_text(json.dumps(shortages()))
     negotiated_csv(root / "negotiated.csv")

@@ -10,7 +10,10 @@ DATA_DIR = Path(os.environ.get("DATA_DIR", ROOT / "data"))
 CMS_API = os.environ.get("CMS_API", "https://data.cms.gov/data-api/v1/dataset")
 PARTD_SPENDING_ID = os.environ.get("PARTD_SPENDING_ID", "7e0b4365-fd63-4a29-8f5e-e0ac9f66a81b")
 PARTD_GEO_TITLE = "Medicare Part D Prescribers - by Geography and Drug"
-PARTD_GEO_FALLBACK = {2023: "3463648b-1971-478d-84ca-80cadc758153"}   # used if discovery fails
+# CMS's own catalog of every dataset release (DCAT); data.gov mirrors it
+CMS_CATALOG = os.environ.get("CMS_CATALOG", "https://data.cms.gov/data.json")
+PARTD_GEO_FALLBACK = {2023: "3463648b-1971-478d-84ca-80cadc758153",   # used only if both catalogs fail
+                      2024: "9b4c142c-69cc-4a96-a09a-7cf2ba7f5816"}
 STATES = ["New Jersey", "New York"]
 
 # NADAC: one dataset per calendar year on data.medicaid.gov; file names change every week,

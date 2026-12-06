@@ -10,7 +10,7 @@ import re
 
 import pandas as pd
 
-from config import CMS_API, DATA_DIR, DATAGOV_SEARCH, PARTD_GEO_FALLBACK, PARTD_GEO_TITLE, PARTD_SPENDING_ID, STATES
+from config import CMS_API, CMS_CATALOG, DATA_DIR, DATAGOV_SEARCH, PARTD_GEO_FALLBACK, PARTD_GEO_TITLE, PARTD_SPENDING_ID, STATES
 from fetch import get_json
 
 PAGE = 5000
@@ -75,26 +75,55 @@ def spending() -> pd.DataFrame:
     return df
 
 
+YEAR = re.compile(r":\s*(\d{4})-\d{2}-\d{2}")
+DATASET_ID = re.compile(r"/data-api/v1/dataset/([0-9a-f-]{36})/data$")
+
+
+def _releases_from_cms() -> dict[int, str]:
+    """Yearly releases listed in CMS's own catalog (data.cms.gov/data.json)."""
+    found = {}
+    cat = get_json(CMS_CATALOG) or {}
+    for ds in cat.get("dataset", []):
+        if str(ds.get("title", "")).strip() != PARTD_GEO_TITLE:
+            continue
+        for d in ds.get("distribution", []):
+            m, mid = YEAR.search(str(d.get("title", ""))), DATASET_ID.search(str(d.get("accessURL") or d.get("downloadURL") or ""))
+            if m and mid:
+                found.setdefault(int(m.group(1)), mid.group(1))
+    return found
+
+
+def _releases_from_datagov() -> dict[int, str]:
+    """The same list through the data.gov catalog search."""
+    found = {}
+    res = get_json(DATAGOV_SEARCH, {"q": f'title:"{PARTD_GEO_TITLE}"', "rows": 20}) or {}
+    for pkg in res.get("result", {}).get("results", []):
+        for r in pkg.get("resources", []):
+            m = YEAR.search(f"{r.get('name', '')} {r.get('description', '')}")
+            mid = DATASET_ID.search(str(r.get("url", "")))
+            if m and mid:
+                found.setdefault(int(m.group(1)), mid.group(1))
+    return found
+
+
 def geo_dataset() -> tuple[int, str]:
-    """Newest yearly release of the state-level file, found through the data.gov catalog."""
-    try:
-        res = get_json(DATAGOV_SEARCH, {"q": f'title:"{PARTD_GEO_TITLE}"', "rows": 20})
-        found = {}
-        for pkg in (res or {}).get("result", {}).get("results", []):
-            for r in pkg.get("resources", []):
-                text = f"{r.get('name', '')} {r.get('description', '')}"
-                m = re.search(r":\s*(\d{4})-\d{2}-\d{2}", text)
-                u = r.get("url", "")
-                mid = re.search(r"/data-api/v1/dataset/([0-9a-f-]{36})/data$", u)
-                if m and mid:
-                    found[int(m.group(1))] = mid.group(1)
+    """Newest yearly release of the state-level file: CMS's catalog first, then data.gov,
+    then the newest release known when this was written."""
+    found: dict[int, str] = {}
+    for name, look in (("CMS catalog", _releases_from_cms), ("data.gov", _releases_from_datagov)):
+        try:
+            found = look()
+        except Exception as e:  # noqa: BLE001  a catalog hiccup must not stop the run
+            print(f"  state file lookup via {name} failed ({e})")
+            continue
         if found:
-            y = max(found)
-            return y, found[y]
-    except Exception as e:  # catalog hiccups must not stop the run
-        print(f"  geo discovery failed ({e}); using the known release")
-    y = max(PARTD_GEO_FALLBACK)
-    return y, PARTD_GEO_FALLBACK[y]
+            print(f"  state file releases via {name}: {sorted(found)}")
+            break
+    known = found or PARTD_GEO_FALLBACK
+    y = max(known)
+    if not found:
+        print(f"::warning::no catalog answered; using the known {y} state release")
+    return y, known[y]
 
 
 def by_state() -> pd.DataFrame:

@@ -309,7 +309,7 @@ function card(d, f) {
       ${d.more_products ? `<p class="sub">…and ${d.more_products} more products.</p>` : ""}</div>` : ""}
     <div class="grid2">
       ${d.medicare.length ? `<div class="card"><h3>Medicare Part D spending by year</h3><p class="sub">Gross spending before rebates, all versions combined.</p><div id="drug-medicare"></div></div>` : ""}
-      ${st ? `<div class="card"><h3>New Jersey &amp; New York</h3><p class="sub">Rank among all drugs by Medicare Part D cost in the state, newest year.</p><div class="tablewrap"><table><thead><tr><th>State</th><th class="num">Rank</th><th class="num">Cost</th><th class="num">Per person</th></tr></thead><tbody>${st}</tbody></table></div></div>` : ""}
+      ${st ? `<div class="card"><h3>New Jersey &amp; New York</h3><p class="sub">Rank among all drugs by Medicare Part D cost in the state.</p><div class="tablewrap"><table><thead><tr><th>State</th><th class="num">Rank</th><th class="num">Cost</th><th class="num">Per person</th></tr></thead><tbody>${st}</tbody></table></div></div>` : ""}
     </div>
     <p class="sub">Not medical advice. Sources: CMS Medicare Part D, Medicaid NADAC, FDA drug shortages, CMS negotiated prices.</p>`;
 }

@@ -356,7 +356,7 @@ function negotiated(ng) {
 function states(st) {
   const nj = st.geos["New Jersey"], ny = st.geos["New York"], us = st.geos["United States"];
   if (!nj && !ny) { $("states").hidden = true; return; }
-  $("states-lede").innerHTML = `Medicare Part D drug costs by state, ${st.year} (the newest year CMS has published for states).`;
+  $("states-lede").innerHTML = `Medicare Part D drug costs by state, ${st.year}.`;
   if (nj && ny) stat("states-stat", f.money(nj.total_cost + ny.total_cost, true), `Medicare Part D drug costs in NJ and NY combined, ${st.year}`);
   $("state-tiles").innerHTML = [
     nj && tile("New Jersey", f.money(nj.total_cost, true), `GLP-1 share ${f.pct(nj.glp1_share, false, 1)}`),
