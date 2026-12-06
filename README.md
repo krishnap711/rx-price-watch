@@ -1,6 +1,6 @@
 # Rx Price Watch: what prescription drugs really cost
 
-**Live site → https://hellolifenice.github.io/rx-price-watch/**
+**Live site → https://krishnap711.github.io/rx-price-watch/**
 
 A public tool and data story built from four free government sources. Anyone can type the name of a medicine and see:
 

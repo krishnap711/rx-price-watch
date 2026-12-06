@@ -301,7 +301,8 @@ def lookup() -> None:
         sk = shard(r.display_name)
         shards.setdefault(sk, {})[k] = item
         index.append({"k": k, "n": r.display_name, "b": r.brand_names, "f": sk,
-                      "sp": r.medicare_spending, "np": int(r.nadac_products), "sh": r.shortage_status, "ng": r.negotiated_from_year})
+                      "sp": r.medicare_spending, "np": int(r.nadac_products), "sh": r.shortage_status, "ng": r.negotiated_from_year,
+                      "g": bool(r.has_generic_product)})
     for sk, items in shards.items():
         save(f"drugs/{sk}", items)
     index.sort(key=lambda x: -(x["sp"] or 0))

@@ -20,7 +20,7 @@ export function heroLines(canvas, data) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = canvas.clientWidth; H = canvas.clientHeight;
     canvas.width = W * dpr; canvas.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const x0 = W * 0.04, x1 = W * 0.98, mid = H * 0.58, span = H * 0.32 / Math.log(3);
+    const x0 = 6, x1 = W - 6, mid = H * 0.5, span = H * 0.42 / Math.log(3);
     paths = lines.map((l) => ({
       end: l[l.length - 1],
       pts: l.map((v, i) => [x0 + (i / (n - 1)) * (x1 - x0), mid - Math.max(-1.6, Math.min(1.6, Math.log(v))) * span]),
@@ -89,10 +89,10 @@ export function spendingStory(root, sp, money) {
       <div class="legend"><span><i style="background:var(--s1)"></i>All other drugs</span><span><i style="background:var(--s3)"></i>GLP-1 drugs</span></div>
       <svg id="sp-svg" role="img" aria-label="Medicare Part D spending by year"></svg>
     </div></div>
-    <div>${steps.map((s, i) => `<div class="story-step" data-i="${i}"><div class="card"><h3>${s.title}</h3><p>${s.body}</p></div></div>`).join("")}</div>`;
+    <div>${steps.map((s, i) => `<div class="story-step" data-i="${i}"><div class="card"><h4>${s.title}</h4><p>${s.body}</p></div></div>`).join("")}</div>`;
   const svg = root.querySelector("#sp-svg");
   const draw = (st) => {
-    const W = svg.clientWidth || 560, H = 320, m = { l: 56, r: 10, t: 14, b: 26 };
+    const W = svg.clientWidth || 560, H = W < 480 ? 190 : 320, m = { l: W < 480 ? 44 : 56, r: 6, t: 12, b: 24 };
     const max = Math.max(...years.map((y) => y.spending)) * 1.08, bw = (W - m.l - m.r) / years.length;
     const Y = (v) => H - m.b - (v / max) * (H - m.t - m.b);
     const ticks = [0, 0.5, 1].map((f) => max * f / 1.08);
@@ -114,7 +114,8 @@ export function spendingStory(root, sp, money) {
     root.querySelectorAll(".story-step").forEach((el) => el.classList.toggle("on", +el.dataset.i === i));
   };
   go(0);
-  window.addEventListener("resize", () => go(cur));
+  let rw = window.innerWidth;
+  window.addEventListener("resize", () => { if (Math.abs(window.innerWidth - rw) > 30) { rw = window.innerWidth; go(cur); } });
   const obs = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && go(+e.target.dataset.i)), { rootMargin: "-45% 0px -45% 0px" });
   root.querySelectorAll(".story-step").forEach((el) => obs.observe(el));
 }

@@ -2,138 +2,182 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1816" />
   <title>Rx Price Watch — what prescription drugs really cost</title>
   <meta name="description" content="Look up any medicine: what pharmacies pay for it this week, whether it is in shortage, what Medicare spends, generic alternatives and negotiated prices. Updated automatically from CMS, Medicaid and FDA data." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='11' width='26' height='10' rx='5' transform='rotate(-35 16 16)' fill='%2300957f'/%3E%3Cpath d='M16 6.2 L16 25.8' stroke='white' stroke-width='2' transform='rotate(-35 16 16)'/%3E%3C/svg%3E" />
 </head>
 <body>
-  <div id="progress" aria-hidden="true"></div>
-  <header class="top">
-    <div class="wrap top-inner">
-      <div class="brand">
-        <a class="mark" href="#lookup" aria-label="Rx Price Watch, back to top"><svg viewBox="0 0 32 32"><g transform="rotate(-35 16 16)"><rect x="4" y="11" width="24" height="10" rx="5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16 11v10" stroke="currentColor" stroke-width="2.2"/><rect x="4" y="11" width="12" height="10" rx="5" fill="currentColor" opacity=".9"/></g></svg></a>
-        <span><a class="brand-title" href="#lookup">Rx Price Watch</a><span class="brand-sub">by <a href="https://www.linkedin.com/in/krishnapatel711/" target="_blank" rel="noopener">Krishna Patel</a></span></span>
-      </div>
-      <nav class="tabs" id="tabs" aria-label="Sections">
-        <a href="#lookup">Look up</a>
-        <a href="#spending">Medicare spending</a>
-        <a href="#generics">Brand vs generic</a>
-        <a href="#prices">Price moves</a>
-        <a href="#shortages">Shortages</a>
-        <a href="#negotiated">Negotiated prices</a>
-        <a href="#states">NJ &amp; NY</a>
-        <a href="#method">How it's built</a>
-      </nav>
-    </div>
-  </header>
+  <a class="skip" href="#q">Skip to the medicine search</a>
 
-  <section class="hero" id="lookup">
-    <canvas id="hero-lines" aria-hidden="true"></canvas>
-    <div class="wrap hero-inner">
+  <!-- sidebar on desktop, compact bar + full-screen menu on phones -->
+  <aside class="side" id="side">
+    <div class="side-top">
+      <a class="brand" href="#lookup" aria-label="Rx Price Watch, back to top">
+        <span class="mark" aria-hidden="true"><svg viewBox="0 0 32 32"><g transform="rotate(-35 16 16)"><rect x="4" y="11" width="24" height="10" rx="5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16 11v10" stroke="currentColor" stroke-width="2.2"/><rect x="4" y="11" width="12" height="10" rx="5" fill="currentColor" opacity=".9"/></g></svg></span>
+        <span class="brand-title">Rx Price Watch</span>
+      </a>
+      <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="toc">Contents</button>
+    </div>
+    <nav class="toc" id="toc" aria-label="Chapters">
+      <a class="toc-search" href="#lookup"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Look up a medicine</a>
+      <a class="toc-browse" href="#browse"><span aria-hidden="true">A–Z</span>Browse all medicines</a>
+      <ol>
+        <li><a href="#spending"><span class="n">01</span><span class="t">Medicare spending</span><i></i></a></li>
+        <li><a href="#generics"><span class="n">02</span><span class="t">Brand vs generic</span><i></i></a></li>
+        <li><a href="#prices"><span class="n">03</span><span class="t">Price moves</span><i></i></a></li>
+        <li><a href="#shortages"><span class="n">04</span><span class="t">Shortages</span><i></i></a></li>
+        <li><a href="#negotiated"><span class="n">05</span><span class="t">Negotiated prices</span><i></i></a></li>
+        <li><a href="#states"><span class="n">06</span><span class="t">NJ &amp; NY</span><i></i></a></li>
+        <li><a href="#method"><span class="n">07</span><span class="t">How it's built</span><i></i></a></li>
+      </ol>
+      <div class="side-foot">
+        <p id="side-fresh"></p>
+        <p>By <a href="https://www.linkedin.com/in/krishnapatel711/" target="_blank" rel="noopener">Krishna Patel</a> · <a href="https://github.com/krishnap711/rx-price-watch" target="_blank" rel="noopener">GitHub</a></p>
+      </div>
+    </nav>
+  </aside>
+
+  <div class="page">
+    <div id="progress" aria-hidden="true"></div>
+
+    <section class="hero" id="lookup">
       <div id="sample-banner" class="banner" hidden>Showing <b>sample data</b>. The live pipeline replaces it with real CMS, Medicaid and FDA data on its next run.</div>
-      <p class="eyebrow">Look up your medicine</p>
-      <h1>What does your medicine <em>really</em> cost?</h1>
-      <p class="lede" id="lede"></p>
-      <div class="search" role="search">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Type a medicine, brand or generic — e.g. Eliquis, atorvastatin" aria-label="Search for a medicine" aria-controls="suggest" />
-        <ul id="suggest" role="listbox" hidden></ul>
-      </div>
-      <div class="chips" id="chips" aria-label="Popular searches"></div>
-      <p class="hero-note" id="hero-note"></p>
-    </div>
-    <div class="ticker" id="ticker" aria-hidden="true"></div>
-  </section>
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">A public drug-price tracker</p>
+          <h1>What does your medicine <em>really</em> cost?</h1>
+          <p class="lede" id="lede"></p>
+          <div class="search" role="search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <input id="q" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Search a medicine — e.g. Eliquis, atorvastatin" aria-label="Search for a medicine" aria-controls="suggest" />
+            <ul id="suggest" role="listbox" hidden></ul>
+          </div>
+          <div class="chips" id="chips" aria-label="Popular searches"></div>
+          <button type="button" class="browse-link" id="browse-link"><span aria-hidden="true">A–Z</span> Not sure how it's spelled? Browse all medicines</button>
+        </div>
 
-  <main class="wrap" id="app">
-    <section id="result" class="result" hidden aria-live="polite"></section>
-
-    <section id="spending">
-      <p class="eyebrow">Where the money goes</p>
-      <h2 class="section-title" id="spending-title">Medicare's prescription drug bill</h2>
-      <p class="lede-s" id="spending-lede"></p>
-      <div class="story" id="spending-story"></div>
-      <div class="grid2">
-        <div class="card"><h2>What drove the change</h2><p class="sub" id="waterfall-sub"></p><div id="chart-waterfall"></div></div>
-        <div class="card"><h2>The medicines behind the growth</h2><p class="sub" id="drivers-sub"></p><div id="table-drivers" class="tablewrap"></div></div>
+        <aside class="rx" aria-label="This week in numbers">
+          <div class="rx-head">
+            <span class="rx-symbol" aria-hidden="true">℞</span>
+            <span><b>This week</b><span id="rx-date"></span></span>
+          </div>
+          <div class="rx-canvas"><canvas id="hero-lines" aria-hidden="true"></canvas><span class="rx-cap" id="rx-cap"></span></div>
+          <dl class="rx-lines" id="rx-lines"></dl>
+          <p class="rx-foot" id="hero-note"></p>
+        </aside>
       </div>
     </section>
 
-    <section id="generics">
-      <p class="eyebrow">Same medicine, two prices</p>
-      <h2 class="section-title">Brand vs generic</h2>
-      <div class="split" id="split"></div>
-      <div class="grid2">
-        <div class="card"><h2>What pharmacies pay: brand vs its generic</h2><p class="sub" id="gap-sub"></p><div id="chart-gap"></div></div>
-        <div class="card"><h2>Medicare spending on brands that have a generic</h2><p class="sub" id="savings-sub"></p><div id="table-savings" class="tablewrap"></div></div>
-      </div>
-    </section>
+    <main id="app">
+      <section class="chapter" id="spending">
+        <header class="ch-open">
+          <div class="ch-num" aria-hidden="true">01</div>
+          <div class="ch-text"><p class="eyebrow">Where the money goes</p><h2 class="section-title" id="spending-title">Medicare's prescription drug bill</h2><p class="lede-s" id="spending-lede"></p></div>
+          <div class="ch-stat" id="spending-stat"></div>
+        </header>
+        <div class="story" id="spending-story"></div>
+        <div class="grid2">
+          <div class="card"><h3>What drove the change</h3><p class="sub" id="waterfall-sub"></p><div id="chart-waterfall"></div></div>
+          <div class="card"><h3>The medicines behind the growth</h3><p class="sub" id="drivers-sub"></p><div id="table-drivers" class="tablewrap"></div></div>
+        </div>
+      </section>
 
-    <section id="prices">
-      <p class="eyebrow">Pharmacy prices, updated weekly</p>
-      <h2 class="section-title">Which way are prices moving?</h2>
-      <p class="lede-s" id="prices-lede"></p>
-      <div class="tiles" id="price-tiles"></div>
-      <div class="card"><h2>Pharmacy price index</h2><p class="sub" id="index-sub"></p><div id="chart-index"></div></div>
-      <div class="grid2">
-        <div class="card"><h2 id="spikes-title">Recent price spikes</h2><p class="sub" id="spikes-sub"></p><div id="table-spikes" class="tablewrap"></div></div>
-        <div class="card"><h2>Biggest moves over the past year</h2><div class="seg" id="moves-switch"><button data-k="up" class="on">Up</button><button data-k="down">Down</button></div><div id="table-moves" class="tablewrap"></div></div>
-      </div>
-    </section>
+      <section class="chapter" id="generics">
+        <header class="ch-open">
+          <div class="ch-num" aria-hidden="true">02</div>
+          <div class="ch-text"><p class="eyebrow">Same medicine, two prices</p><h2 class="section-title">Brand vs generic</h2></div>
+          <div class="ch-stat" id="generics-stat"></div>
+        </header>
+        <div class="split card" id="split"></div>
+        <div class="grid2">
+          <div class="card"><h3>What pharmacies pay: brand vs its generic</h3><p class="sub" id="gap-sub"></p><div id="chart-gap"></div></div>
+          <div class="card"><h3>Medicare spending on brands that have a generic</h3><p class="sub" id="savings-sub"></p><div id="table-savings" class="tablewrap"></div></div>
+        </div>
+      </section>
 
-    <section id="shortages">
-      <p class="eyebrow">FDA shortage list, updated daily</p>
-      <h2 class="section-title" id="shortages-title">Medicines in short supply</h2>
-      <p class="lede-s" id="shortages-lede"></p>
-      <div class="grid2">
-        <div class="card"><h2>Do prices jump when a shortage starts?</h2><p class="sub" id="event-sub"></p><div id="chart-event"></div></div>
-        <div class="card"><h2>In shortage now</h2><p class="sub" id="current-sub"></p><div id="list-shortages" class="shortlist"></div></div>
-      </div>
-    </section>
+      <section class="chapter" id="prices">
+        <header class="ch-open">
+          <div class="ch-num" aria-hidden="true">03</div>
+          <div class="ch-text"><p class="eyebrow">Pharmacy prices, updated weekly</p><h2 class="section-title">Which way are prices moving?</h2><p class="lede-s" id="prices-lede"></p></div>
+          <div class="ch-stat" id="prices-stat"></div>
+        </header>
+        <div class="tiles" id="price-tiles"></div>
+        <div class="card"><h3>Pharmacy price index</h3><p class="sub" id="index-sub"></p><div id="chart-index"></div></div>
+        <div class="grid2">
+          <div class="card"><h3 id="spikes-title">Recent price spikes</h3><p class="sub" id="spikes-sub"></p><div id="table-spikes" class="tablewrap"></div></div>
+          <div class="card"><h3>Biggest moves over the past year</h3><div class="seg" id="moves-switch"><button type="button" data-k="up" class="on">Up</button><button type="button" data-k="down">Down</button></div><div id="table-moves" class="tablewrap"></div></div>
+        </div>
+      </section>
 
-    <section id="negotiated">
-      <p class="eyebrow">Medicare drug price negotiation</p>
-      <h2 class="section-title">New, lower prices for Medicare's costliest drugs</h2>
-      <p class="lede-s" id="negotiated-lede"></p>
-      <div class="seg" id="neg-switch"></div>
-      <div class="card"><h2>List price vs negotiated price, 30-day supply</h2><p class="sub" id="neg-sub"></p><div id="chart-negotiated"></div></div>
-    </section>
+      <section class="chapter" id="shortages">
+        <header class="ch-open">
+          <div class="ch-num" aria-hidden="true">04</div>
+          <div class="ch-text"><p class="eyebrow">FDA shortage list, updated daily</p><h2 class="section-title" id="shortages-title">Medicines in short supply</h2><p class="lede-s" id="shortages-lede"></p></div>
+          <div class="ch-stat" id="shortages-stat"></div>
+        </header>
+        <div class="rail-head"><h3>In shortage now</h3><p class="sub" id="current-sub"></p></div>
+        <div class="rail" id="list-shortages"></div>
+        <div class="card"><h3>Do prices jump when a shortage starts?</h3><p class="sub" id="event-sub"></p><div id="chart-event"></div></div>
+      </section>
 
-    <section id="states">
-      <p class="eyebrow">Close to home</p>
-      <h2 class="section-title">New Jersey &amp; New York</h2>
-      <p class="lede-s" id="states-lede"></p>
-      <div class="tiles" id="state-tiles"></div>
-      <div class="grid2" id="state-charts"></div>
-    </section>
+      <section class="chapter" id="negotiated">
+        <header class="ch-open">
+          <div class="ch-num" aria-hidden="true">05</div>
+          <div class="ch-text"><p class="eyebrow">Medicare drug price negotiation</p><h2 class="section-title">New, lower prices for Medicare's costliest drugs</h2><p class="lede-s" id="negotiated-lede"></p></div>
+          <div class="ch-stat" id="negotiated-stat"></div>
+        </header>
+        <div class="seg" id="neg-switch"></div>
+        <div class="card"><h3>List price vs negotiated price, 30-day supply</h3><p class="sub" id="neg-sub"></p><div id="chart-negotiated"></div></div>
+      </section>
 
-    <section id="method">
-      <p class="eyebrow">How it's built</p>
-      <h2 class="section-title">Automated, tested, refreshed on its own</h2>
-      <div class="pipeline">
-        <div class="step"><b>1 · Collect</b>GitHub Actions downloads Medicare Part D spending (CMS), weekly pharmacy costs (Medicaid NADAC) and the FDA shortage list on their own schedules.</div>
-        <div class="step"><b>2 · Match</b>The same medicine is named differently in each source. A dbt macro builds one key per ingredient so brand products, generics and shortages line up.</div>
-        <div class="step"><b>3 · Model &amp; test</b>dbt + DuckDB build a tested warehouse: price-vs-volume decomposition, a chained price index, spike detection, savings estimates.</div>
-        <div class="step"><b>4 · Analyse</b>Python computes the event study, findings and the lookup files. Every sentence with a number is generated from the data.</div>
-        <div class="step"><b>5 · Publish</b>A static site on GitHub Pages: nothing to sleep or cold-start, rebuilt whenever new data lands.</div>
-      </div>
-      <div class="grid2">
-        <div class="card"><h2>Sources and freshness</h2><div id="sources" class="tablewrap"></div></div>
-        <div class="card"><h2>How well the sources matched</h2><p class="sub">Matching outcomes from the warehouse, refreshed every build.</p><div id="table-quality" class="tablewrap"></div></div>
-      </div>
-      <div class="card fine">
-        <h2>Read this before using the numbers</h2>
-        <ul>
-          <li><b>Pharmacy cost is not your price.</b> NADAC is the average price retail pharmacies pay their suppliers. What you pay depends on your insurance, pharmacy and discounts.</li>
-          <li><b>Medicare spending is before rebates.</b> CMS publishes gross spending; manufacturer rebates are confidential, so net costs are lower.</li>
-          <li><b>Not medical advice.</b> Never switch or stop a medicine without talking to your doctor or pharmacist.</li>
-        </ul>
-        <p class="links"><a href="./dbt-docs/index.html">Data model documentation (dbt)</a> · <a href="https://github.com/hellolifenice/rx-price-watch" target="_blank" rel="noopener">Source code on GitHub</a></p>
-      </div>
-    </section>
-  </main>
-  <footer class="wrap foot" id="foot"></footer>
+      <section class="chapter" id="states">
+        <header class="ch-open">
+          <div class="ch-num" aria-hidden="true">06</div>
+          <div class="ch-text"><p class="eyebrow">Close to home</p><h2 class="section-title">New Jersey &amp; New York</h2><p class="lede-s" id="states-lede"></p></div>
+          <div class="ch-stat" id="states-stat"></div>
+        </header>
+        <div class="tiles" id="state-tiles"></div>
+        <div class="grid2" id="state-charts"></div>
+      </section>
+
+      <section class="chapter" id="method">
+        <header class="ch-open">
+          <div class="ch-num" aria-hidden="true">07</div>
+          <div class="ch-text"><p class="eyebrow">How it's built</p><h2 class="section-title">Automated, tested, refreshed on its own</h2></div>
+        </header>
+        <ol class="pipeline">
+          <li><b>Collect</b>GitHub Actions downloads Medicare Part D spending (CMS), weekly pharmacy costs (Medicaid NADAC) and the FDA shortage list on their own schedules.</li>
+          <li><b>Match</b>The same medicine is named differently in each source. A dbt macro builds one key per ingredient so brand products, generics and shortages line up.</li>
+          <li><b>Model &amp; test</b>dbt + DuckDB build a tested warehouse: price-vs-volume decomposition, a chained price index, spike detection, savings estimates.</li>
+          <li><b>Analyse</b>Python computes the event study, findings and the lookup files. Every sentence with a number is generated from the data.</li>
+          <li><b>Publish</b>A static site on GitHub Pages: nothing to sleep or cold-start, rebuilt whenever new data lands.</li>
+        </ol>
+        <div class="grid2">
+          <div class="card"><h3>Sources and freshness</h3><div id="sources" class="tablewrap"></div></div>
+          <div class="card"><h3>How well the sources matched</h3><p class="sub">Matching outcomes from the warehouse, refreshed every build.</p><div id="table-quality" class="tablewrap"></div></div>
+        </div>
+        <div class="card fine">
+          <h3>Read this before using the numbers</h3>
+          <ul>
+            <li><b>Pharmacy cost is not your price.</b> NADAC is the average price retail pharmacies pay their suppliers. What you pay depends on your insurance, pharmacy and discounts.</li>
+            <li><b>Medicare spending is before rebates.</b> CMS publishes gross spending; manufacturer rebates are confidential, so net costs are lower.</li>
+            <li><b>Not medical advice.</b> Never switch or stop a medicine without talking to your doctor or pharmacist.</li>
+          </ul>
+          <p class="links"><a href="./dbt-docs/index.html">Data model documentation (dbt)</a> · <a href="https://github.com/krishnap711/rx-price-watch" target="_blank" rel="noopener">Source code on GitHub</a></p>
+        </div>
+      </section>
+    </main>
+    <footer class="foot" id="foot"></footer>
+  </div>
+
+  <!-- lookup result: side panel on desktop, bottom sheet on phones -->
+  <div class="scrim" id="scrim" hidden></div>
+  <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drug-title" hidden>
+    <div class="drawer-grip" aria-hidden="true"></div>
+    <div class="drawer-body" id="result"></div>
+  </aside>
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>

@@ -24,4 +24,4 @@ NADAC_URLS = os.environ.get("NADAC_URLS")                    # "2025=/path.csv,2
 # openFDA drug shortages (updated daily)
 OPENFDA_SHORTAGES = os.environ.get("OPENFDA_SHORTAGES", "https://api.fda.gov/drug/shortages.json")
 
-HEADERS = {"User-Agent": "rx-price-watch (public portfolio project; github.com/hellolifenice/rx-price-watch)"}
+HEADERS = {"User-Agent": "rx-price-watch (public portfolio project; github.com/krishnap711/rx-price-watch)"}
