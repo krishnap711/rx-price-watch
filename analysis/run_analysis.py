@@ -143,6 +143,9 @@ def prices() -> dict:
     res = {
         "index": records(idx),
         "index_change": {k: float(g.index_value.iloc[-1] - 100) for k, g in idx.groupby("classification")},
+        # the last 12 months, which recent survey changes affect far less than the full span
+        "index_change_12m": {k: float(100 * (g.index_value.iloc[-1] / g.index_value.iloc[-13] - 1))
+                             for k, g in idx.groupby("classification") if len(g) > 12},
         "index_from": idx.month.min(), "index_to": idx.month.max(),
         "as_of": mv.as_of_date.max(),
         "products_priced": len(mv),
@@ -230,12 +233,13 @@ def negotiated() -> dict:
 def states() -> dict:
     s = q("""select s.*, d.display_name, d.brand_names from marts.mart_state_drugs s left join marts.dim_drug d using (generic_key)""")
     res = {"year": int(s.year.max()) if len(s) else None, "geos": {}}
-    glp = ("SEMAGLUTIDE", "TIRZEPATIDE", "DULAGLUTIDE", "LIRAGLUTIDE", "EXENATIDE", "LIXISENATIDE")
+    glp = {"SEMAGLUTIDE", "TIRZEPATIDE", "DULAGLUTIDE", "LIRAGLUTIDE", "EXENATIDE", "LIXISENATIDE"}
+    is_glp = lambda k: bool(glp & set(str(k).split("/")))  # noqa: E731  alone or in an insulin combination
     for geo, g in s.groupby("geo"):
         tot = g.drug_cost.sum()
         res["geos"][geo] = {
             "total_cost": tot, "beneficiary_claims": float(g.claims.sum()),
-            "glp1_share": 100 * g[g.generic_key.isin(glp)].drug_cost.sum() / tot if tot else None,
+            "glp1_share": 100 * g[g.generic_key.map(is_glp)].drug_cost.sum() / tot if tot else None,
             "top": records(g.sort_values("drug_cost", ascending=False).head(15)[
                 ["generic_key", "display_name", "brand_names", "drug_cost", "claims", "beneficiaries", "cost_per_beneficiary", "share_of_geo_spending"]]),
         }
@@ -338,14 +342,15 @@ def findings(o, sp, ge, pr, sh, ng, st) -> None:
     f.append(f"Medicare Part D spent {money(sp['by_year'][-1]['spending'])} on prescription drugs in {sp['y1']}, "
              f"{'up' if sp['total_change'] >= 0 else 'down'} {money(abs(sp['total_change']))} since {sp['y0']}.")
     pe, ve, ne = sp["price_effect"], sp["volume_effect"], sp["new_drugs_effect"]
-    parts = sorted([("more prescriptions of existing drugs", ve), ("higher prices per unit" if pe >= 0 else "lower prices per unit", pe),
+    parts = sorted([("more prescriptions of existing drugs" if ve >= 0 else "fewer prescriptions of existing drugs", ve), ("higher prices per unit" if pe >= 0 else "lower prices per unit", pe),
                     ("drugs that were new to the list", ne)], key=lambda t: -abs(t[1]))
-    f.append(f"Biggest driver of that change: {parts[0][0]} ({money(parts[0][1])}), then {parts[1][0]} ({money(parts[1][1])}).")
+    f.append(f"Biggest driver of that change: {parts[0][0]} ({money(abs(parts[0][1]))}), then {parts[1][0]} ({money(abs(parts[1][1]))}).")
     if sp["glp1_share_last"] > 0:
         f.append(f"GLP-1 drugs (Ozempic, Mounjaro and similar) went from {sp['glp1_share_first']:.1f}% to {sp['glp1_share_last']:.1f}% "
                  f"of Part D spending between {sp['y0']} and {sp['y1']}.")
-    f.append(f"Generics filled {sp['generic_claims_share']:.0f}% of prescriptions in {sp['y1']} but took only "
-             f"{sp['generic_spending_share']:.0f}% of the spending.")
+    gc, gs = sp["generic_claims_share"], sp["generic_spending_share"]
+    f.append(f"Generics filled {gc:.0f}% of prescriptions in {sp['y1']} and took "
+             f"{'only ' if gs < gc else ''}{gs:.0f}% of the spending.")
     if ge["gap_products"]:
         f.append(f"For the {ge['gap_products']:,} brand products with a generic equivalent, pharmacies pay a median "
                  f"{ge['gap_median_ratio']:.1f}× the generic's price for the brand.")
@@ -353,10 +358,11 @@ def findings(o, sp, ge, pr, sh, ng, st) -> None:
         f.append(f"Over the past year, {pr['share_up_52w']:.0f}% of pharmacy drug products got more expensive and "
                  f"{pr['share_down_52w']:.0f}% got cheaper (median change {pr['median_change_52w']:+.1f}%).")
     if pr["spike_count"]:
-        f.append(f"{pr['spike_count']} products jumped {pr['spike_pct']}% or more in pharmacy cost in the last 13 weeks.")
+        f.append(f"{pr['spike_count']} {'product' if pr['spike_count'] == 1 else 'products'} jumped {pr['spike_pct']}% or more in pharmacy cost in the last 13 weeks.")
     else:
         f.append(f"No product jumped {pr['spike_pct']}% or more in pharmacy cost in the last 13 weeks.")
-    f.append(f"{sh['count_current']} medicines are in an FDA-listed shortage right now.")
+    n = sh["count_current"]
+    f.append(f"{n} {'medicine is' if n == 1 else 'medicines are'} in an FDA-listed shortage right now.")
     es = sh["event_study"]
     if es.get("median_excess_pct") is not None:
         lo, hi = es["ci"]

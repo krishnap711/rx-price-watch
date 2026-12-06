@@ -14,7 +14,7 @@ vars:
   spike_pct: 50             # a product "spiked" if its price rose at least this much in 13 weeks
   min_unit_price: 0.05      # ignore sub-5-cent products in spike lists (tiny prices swing wildly)
   # GLP-1 (and GIP/GLP-1) medicines: Ozempic/Wegovy/Rybelsus, Mounjaro/Zepbound, Trulicity, Victoza/Saxenda, ...
-  glp1_keys: "('SEMAGLUTIDE', 'TIRZEPATIDE', 'DULAGLUTIDE', 'LIRAGLUTIDE', 'EXENATIDE', 'LIXISENATIDE')"
+  glp1_parts: "['SEMAGLUTIDE', 'TIRZEPATIDE', 'DULAGLUTIDE', 'LIRAGLUTIDE', 'EXENATIDE', 'LIXISENATIDE']"
 
 models:
   rx_price_watch:

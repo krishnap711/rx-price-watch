@@ -4,7 +4,7 @@ select
     brand_name,
     generic_name,
     {{ ingredient_key('generic_name') }}                as generic_key,
-    {{ ingredient_key('brand_name') }} <> {{ ingredient_key('generic_name') }} as is_brand,
+    {{ is_brand_name('brand_name', 'generic_name') }}   as is_brand,
     prescribers,
     claims,
     fills_30day,

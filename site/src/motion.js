@@ -77,11 +77,12 @@ export function spendingStory(root, sp, money) {
   if (!years.length) return;
   const last = years[years.length - 1], first = years[0];
   const pct = (a, b) => (b ? Math.round(100 * (a / b - 1)) : 0);
+  const part = (v, up, down) => (v >= 0 ? `<b>${money(v)}</b> came from ${up}` : `${down} took off <b>${money(-v)}</b>`);
   const steps = [
     { upTo: 0, glp: false, title: `${first.year}`, body: `Medicare Part D drug plans spent <b>${money(first.spending)}</b> on prescriptions, before manufacturer rebates.` },
     { upTo: years.length - 1, glp: false, title: `${last.year}`, body: `By ${last.year} the bill reached <b>${money(last.spending)}</b>, ${pct(last.spending, first.spending) >= 0 ? "up" : "down"} <b>${Math.abs(pct(last.spending, first.spending))}%</b> in ${last.year - first.year} years.` },
     { upTo: years.length - 1, glp: true, title: "The GLP-1 effect", body: `Ozempic, Mounjaro and other GLP-1 drugs went from <b>${sp.glp1_share_first.toFixed(1)}%</b> of spending to <b>${sp.glp1_share_last.toFixed(1)}%</b>, accounting for <b>${Math.round(sp.glp1_share_of_growth)}%</b> of all the growth.` },
-    { upTo: years.length - 1, glp: false, title: "Price or volume?", body: `Of the <b>${money(sp.total_change)}</b> change, <b>${money(sp.volume_effect)}</b> came from more prescriptions, <b>${money(sp.price_effect)}</b> from price per unit, and <b>${money(sp.new_drugs_effect)}</b> from drugs new to the list.` },
+    { upTo: years.length - 1, glp: false, title: "Price or volume?", body: `Of the <b>${money(sp.total_change)}</b> change, ${part(sp.volume_effect, "more prescriptions", "fewer prescriptions")}, ${part(sp.price_effect, "higher prices per unit", "lower prices per unit")}, and ${part(sp.new_drugs_effect, "drugs new to the list", "drugs new to the list")}.` },
   ];
   root.innerHTML = `
     <div><div class="story-chart card">

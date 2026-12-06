@@ -98,6 +98,9 @@ cd site && npm install && npm run dev
 - **The generic-savings estimate is rough.** It assumes brand and generic units are comparable.
 - **The event study is observational.** It shows association, not cause.
 - **Name matching is rule-based.** A small share of products stay unmatched, and the site reports how many.
+- **NADAC survey changes move rates by themselves.** In 2024 CMS changed its method and survey sample, and generic rates swung by 10% or more within months. The price-index chart marks these dates and also shows the last 12 months on their own.
+- **Supplies are counted but not listed.** Part D also pays for syringes, pen needles and similar supplies. They stay in the spending totals but are left out of the medicine directory.
+- **Pharmacy-only store brands are not listed.** NADAC products that match no medicine Medicare knows (mostly over-the-counter store brands) count in the price trends but have no page of their own.
 
 ---
 

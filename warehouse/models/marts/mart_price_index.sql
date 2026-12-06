@@ -12,8 +12,16 @@ m as (
     select classification, month, exp(avg(ln(r))) as monthly_change, count(*) as products
     from rel where gap = 1 and r between 0.2 and 5
     group by 1, 2
+),
+chained as (
+    select classification, month, products, monthly_change,
+           100 * exp(sum(ln(monthly_change)) over (partition by classification order by month)) as index_value
+    from m
 )
-select classification, month, products, monthly_change,
-       100 * exp(sum(ln(monthly_change)) over (partition by classification order by month)) as index_value
-from m
+-- the month before the first comparison is the base (= 100)
+select classification, (min(month) - interval 1 month)::date as month, null::bigint as products,
+       null::double as monthly_change, 100.0 as index_value
+from chained group by 1
+union all
+select * from chained
 order by 1, 2

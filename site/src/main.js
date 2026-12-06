@@ -101,12 +101,13 @@ function hero(ov, idx, sp, pr, sh, hl) {
 function spending(sp) {
   const last = sp.by_year[sp.by_year.length - 1], first = sp.by_year[0];
   $("spending-title").textContent = `Medicare's ${f.money(last.spending)} prescription drug bill`;
-  $("spending-lede").innerHTML = `Medicare Part D pays for prescriptions for about 50 million older and disabled Americans. Scroll to see how its spending changed from ${sp.y0} to ${sp.y1}, and why.`;
+  $("spending-lede").innerHTML = `Medicare Part D pays for prescriptions for older and disabled Americans. Scroll to see how its spending changed from ${sp.y0} to ${sp.y1}, and why.`;
   const ch = 100 * (last.spending / first.spending - 1);
   stat("spending-stat", f.pct(ch, true), `change in Part D spending, ${sp.y0}–${sp.y1}`);
   spendingStory($("spending-story"), sp, f.money);
   const steps = [["Start", first.spending, "total"], ["More prescriptions", sp.volume_effect], ["Price per unit", sp.price_effect],
-    ["New drugs", sp.new_drugs_effect], ["Drugs that left", sp.gone_drugs_effect], ["End", last.spending, "total"]];
+    ["New drugs", sp.new_drugs_effect], ["Drugs that left", sp.gone_drugs_effect], ["End", last.spending, "total"]]
+    .filter(([, v, kind]) => kind === "total" || Math.abs(v) > 0); // a step with nothing in it is left out
   let acc = 0;
   const bars = steps.map(([label, v, kind]) => {
     if (kind === "total") { acc = v; return { label, y1: 0, y2: v, v, kind }; }
@@ -127,7 +128,7 @@ function spending(sp) {
       ],
     }));
   });
-  $("drivers-sub").textContent = `The 10 biggest increases account for ${f.pct(sp.top10_share_of_growth)} of the total change. Tap a row for details.`;
+  $("drivers-sub").textContent = `The ${Math.min(10, sp.top_drivers.length)} biggest increases account for ${f.pct(sp.top10_share_of_growth)} of the total change. Tap a row for details.`;
   table($("table-drivers"), [
     { label: "Medicine", html: (r) => `<b>${esc(r.display_name)}</b><br><span style="color:var(--ink-2);font-size:12px">${esc((r.brand_names || "").split("; ").slice(0, 3).join(", "))}</span>` },
     { label: `Change`, key: "spending_change", num: true, fmt: (v) => f.money(v, true), cls: (r) => (r.spending_change > 0 ? "pos" : "neg") },
@@ -185,19 +186,39 @@ function prices(pr) {
     tile(`Spikes ≥${pr.spike_pct}%`, f.n(pr.spike_count), "in the last 13 weeks", pr.spike_count ? "up" : ""),
     tile("Products priced", f.n(pr.products_priced), `as of ${f.date(pr.as_of, { month: "short", day: "numeric" })}`),
   ].join("");
-  const idx = pr.index.map((d) => ({ ...d, date: new Date(`${d.month}T12:00:00`), kind: d.classification === "G" ? "Generic" : "Brand" }));
+  // each month's value is its last weekly price, so it is drawn at the end of that month
+  const monthEnd = (m) => { const d = new Date(`${m}T12:00:00`); return new Date(d.getFullYear(), d.getMonth() + 1, 0, 12); };
+  const idx = pr.index.map((d) => ({ ...d, date: monthEnd(d.month), kind: d.classification === "G" ? "Generic" : "Brand" }));
   const ch = pr.index_change;
-  $("index-sub").textContent = `Chained index of what pharmacies pay, ${f.date(pr.index_from, { month: "short", year: "numeric" })} = 100. Generics ${f.pct(ch.G, true, 1)}, brands ${f.pct(ch.B, true, 1)} since then. Each month compares the same products with the month before.`;
+  const c12 = pr.index_change_12m || {};
+  // Changes to how CMS runs the NADAC survey, which moved generic rates on their own (Medicaid.gov)
+  const notes = [
+    ["2024-04-17", "CMS changed the NADAC method and surveyed more pharmacies; generic rates fell"],
+    ["2024-11-20", "A large pharmacy chain joined the survey; generic rates fell again"],
+    ["2024-12-18", "CMS began averaging generic rates over 3 months to calm the swings"],
+  ].map(([d, t]) => ({ date: new Date(`${d}T12:00:00`), d, t })).filter((n) => n.d >= pr.index_from && n.d <= pr.as_of);
+  $("index-sub").textContent = `Chained index of what pharmacies pay, ${f.date(pr.index_from, { month: "short", year: "numeric" })} = 100. Generics ${f.pct(ch.G, true, 1)}, brands ${f.pct(ch.B, true, 1)} since then${c12.G != null ? `; over the last 12 months, generics ${f.pct(c12.G, true, 1)} and brands ${f.pct(c12.B, true, 1)}` : ""}. Each month compares the same products with the month before.${notes.length ? " Numbered lines mark survey changes that moved rates by themselves." : ""}`;
+  // numbers for the dashed lines; lines closer than `days` share one label ("2, 3")
+  const markers = (list, days) => list.reduce((out, n, i) => {
+    const last = out[out.length - 1];
+    if (last && (n.date - last.date) / 864e5 < days) last.label += `, ${i + 1}`;
+    else out.push({ date: n.date, label: String(i + 1) });
+    return out;
+  }, []);
   chart(() => {
     const el = $("chart-index"), W = el.clientWidth || 900, nw = narrow(W);
     el.replaceChildren(Plot.plot({
       width: W, height: nw ? 240 : 300, marginLeft: 40, marginRight: nw ? 10 : 90, style: plotStyle(), x: { label: null, ticks: nw ? 4 : 8 }, y: { label: null, grid: true },
       color: { domain: ["Generic", "Brand"], range: [css("--s1"), css("--s2")] },
-      marks: [Plot.ruleY([100], { stroke: css("--axis") }), Plot.line(idx, { x: "date", y: "index_value", stroke: "kind", strokeWidth: 2.2, curve: "monotone-x" }),
+      marks: [Plot.ruleY([100], { stroke: css("--axis") }),
+        Plot.ruleX(notes, { x: "date", stroke: css("--ink-2"), strokeDasharray: "3 3", strokeOpacity: 0.6 }),
+        Plot.text(markers(notes, nw ? 75 : 25), { x: "date", frameAnchor: "top", text: "label", dy: 2, dx: 9, fill: css("--ink-2"), fontSize: 11, fontWeight: 600 }),
+        Plot.line(idx, { x: "date", y: "index_value", stroke: "kind", strokeWidth: 2.2 }),
         nw ? null : Plot.text(idx, Plot.selectLast({ x: "date", y: "index_value", z: "kind", text: (d) => `${d.kind} ${d.index_value.toFixed(1)}`, dx: 6, textAnchor: "start", fill: "kind", fontSize: 11 })),
-        Plot.tip(idx, Plot.pointerX({ x: "date", y: "index_value", stroke: "kind", title: (d) => `${f.date(d.month, { month: "short", year: "numeric" })}\n${d.kind}: ${d.index_value.toFixed(1)}\n${f.n(d.products)} products` }))],
+        Plot.tip(idx, Plot.pointerX({ x: "date", y: "index_value", stroke: "kind", title: (d) => `${f.date(d.month, { month: "short", year: "numeric" })}\n${d.kind}: ${d.index_value.toFixed(1)}${d.products ? `\n${f.n(d.products)} products` : " (base month)"}` }))],
     }));
     el.insertAdjacentHTML("afterbegin", legend([[css("--s1"), `Generic products${nw ? ` ${f.pct(ch.G, true, 1)}` : ""}`], [css("--s2"), `Brand products${nw ? ` ${f.pct(ch.B, true, 1)}` : ""}`]]));
+    if (notes.length) el.insertAdjacentHTML("beforeend", `<ol class="chart-notes">${notes.map((n) => `<li><b>${f.date(n.d, { month: "short", year: "numeric" })}</b> ${n.t}</li>`).join("")}</ol>`);
   });
   $("spikes-title").textContent = pr.spike_count ? `${f.n(pr.spike_count)} price spikes in the last 13 weeks` : "No price spikes in the last 13 weeks";
   $("spikes-sub").textContent = `Products whose pharmacy cost rose ${pr.spike_pct}% or more in 13 weeks (ignoring items under 5¢ a unit). Tap for details.`;
@@ -219,8 +240,8 @@ function prices(pr) {
 // ------------------------------------------------------------------ 04 shortages
 function shortages(sh) {
   $("shortages-title").textContent = `${f.n(sh.count_current)} medicine${sh.count_current === 1 ? "" : "s"} in short supply right now`;
-  $("shortages-lede").innerHTML = `The FDA keeps a list of drugs in shortage, updated daily.${sh.count_discontinue ? ` Another <b>${f.n(sh.count_discontinue)}</b> ${sh.count_discontinue === 1 ? "is" : "are"} flagged as being discontinued.` : ""}`;
-  if (sh.median_weeks_current != null) stat("shortages-stat", `${f.n(sh.median_weeks_current)} wks`, "how long the typical current shortage has lasted");
+  $("shortages-lede").innerHTML = `The FDA keeps a list of drugs in shortage, updated daily.${sh.count_discontinue ? ` Another <b>${f.n(sh.count_discontinue)}</b> ${sh.count_discontinue === 1 ? "medicine is" : "medicines are"} listed as being discontinued by at least one maker.` : ""}`;
+  if (sh.median_weeks_current != null) stat("shortages-stat", sh.median_weeks_current >= 104 ? `${(sh.median_weeks_current / 52).toFixed(1)} yrs` : `${f.n(sh.median_weeks_current)} wks`, "how long the typical current shortage has lasted");
   $("current-sub").textContent = "Swipe or scroll sideways; tap one for its prices.";
   $("list-shortages").innerHTML = [...sh.current].sort((a, b) => (a.first_posted < b.first_posted ? 1 : -1)).map((s) =>
     `<button type="button" class="item" data-k="${esc(s.generic_key)}"><span class="since">Since ${f.date(s.first_posted)}</span><b>${esc(s.display_name || s.generic_key)}</b><span>${esc(s.dosage_forms || "")}${s.reasons ? ` · ${esc(s.reasons.split("; ")[0])}` : ""}</span></button>`).join("");
@@ -231,9 +252,14 @@ function shortages(sh) {
     $("event-sub").innerHTML = `For ${es.events} shortages, the change in generic pharmacy prices from ${sh.event_window_weeks} weeks before posting to ${sh.event_window_weeks} weeks after, compared with all other generics over the same weeks. Median <b>${f.pct(es.median_excess_pct, true, 1)}</b> (95% interval ${f.pct(es.ci[0], true, 1)} to ${f.pct(es.ci[1], true, 1)})${clear ? "." : ", so no clear effect overall."}`;
     chart(() => {
       const el = $("chart-event"), W = el.clientWidth || 520;
-      const clamp = (v) => Math.max(-80, Math.min(300, v));
+      // axis spans the middle 90% of shortages (and the interval); the few beyond sit at the edge
+      const vals = ev.map((d) => d.excess_pct).sort((a, b) => a - b);
+      const q = (p) => vals[Math.min(vals.length - 1, Math.max(0, Math.round(p * (vals.length - 1))))];
+      const lo = Math.min(q(0.05), es.ci[0], 0), hi = Math.max(q(0.95), es.ci[1], 0), pad = 0.08 * (hi - lo || 1);
+      const clamp = (v) => Math.max(lo - pad, Math.min(hi + pad, v));
+      const edge = vals.filter((v) => v < lo - pad || v > hi + pad).length;
       el.replaceChildren(Plot.plot({
-        width: W, height: 240, marginLeft: 20, marginRight: 20, style: plotStyle(), x: { label: "price change vs other generics (%) →", grid: true, ticks: narrow(W) ? 4 : 8 }, y: { axis: null, domain: [-1, 1] },
+        width: W, height: 240, marginLeft: 20, marginRight: 20, style: plotStyle(), x: { label: `price change vs other generics (%)${edge ? ` · ${edge} outlier${edge === 1 ? "" : "s"} pinned to the edge` : ""} →`, grid: true, ticks: narrow(W) ? 4 : 8, domain: [lo - pad, hi + pad] }, y: { axis: null, domain: [-1, 1] },
         marks: [
           Plot.rectX([es], { x1: (d) => clamp(d.ci[0]), x2: (d) => clamp(d.ci[1]), y1: -0.9, y2: 0.9, fill: css("--s1"), fillOpacity: 0.12 }),
           Plot.ruleX([0], { stroke: css("--axis") }),
@@ -325,7 +351,7 @@ function method(ov, q) {
   ], [
     { s: "Medicaid NADAC", c: "What pharmacies pay per unit", u: "weekly", l: f.date(ov.nadac_as_of) },
     { s: "openFDA drug shortages", c: "Current and resolved shortages", u: "daily", l: f.date(ov.shortages_updated) },
-    { s: "CMS Part D spending by drug", c: "National spending, 5 years", u: "yearly", l: `${ov.medicare_from}–${ov.medicare_to}` },
+    { s: "CMS Part D spending by drug", c: `National spending, ${ov.medicare_to - ov.medicare_from + 1} years`, u: "yearly", l: `${ov.medicare_from}–${ov.medicare_to}` },
     { s: "CMS Part D by geography", c: "Spending by state", u: "yearly", l: String(ov.state_year) },
     { s: "CMS negotiated prices", c: "Maximum fair prices", u: "each cycle", l: `${f.n(ov.negotiated_drugs)} drugs` },
   ]);
