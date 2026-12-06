@@ -206,7 +206,7 @@ export function setupLookup({ index, base, fmt, onOpen }) {
   };
   window.addEventListener("hashchange", fromHash);
   fromHash();
-  return { open, browse, close: hide };
+  return { open, browse, close: hide, has: (key) => byKey.has(key) };
 }
 
 function spark(series, up) {

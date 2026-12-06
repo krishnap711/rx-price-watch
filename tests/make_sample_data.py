@@ -48,6 +48,22 @@ DRUGS = [
     ("Xtandi", "Enzalutamide", "XTANDI", "EA", 115.0, True, None),
     ("Methotrexate Sodium", "Methotrexate Sodium", "METHOTREXATE", "EA", 0.45, False, None),
     ("Cisplatin", "Cisplatin", "CISPLATIN", "ML", 0.6, False, None),
+    # the rest of the drugs on Medicare's negotiated-price lists
+    ("Novolog", "Insulin Aspart", "NOVOLOG", "ML", 30.0, True, None),
+    ("Enbrel", "Etanercept", "ENBREL", "ML", 1400.0, True, None),
+    ("Stelara", "Ustekinumab", "STELARA", "ML", 13000.0, True, None),
+    ("Pomalyst", "Pomalidomide", "POMALYST", "EA", 780.0, True, None),
+    ("Ofev", "Nintedanib Esylate", "OFEV", "EA", 210.0, True, None),
+    ("Ibrance", "Palbociclib", "IBRANCE", "EA", 690.0, True, None),
+    ("Linzess", "Linaclotide", "LINZESS", "EA", 18.0, True, None),
+    ("Calquence", "Acalabrutinib", "CALQUENCE", "EA", 255.0, True, None),
+    ("Austedo", "Deutetrabenazine", "AUSTEDO", "EA", 120.0, True, None),
+    ("Breo Ellipta", "Fluticasone/Vilanterol", "BREO ELLIPTA", "EA", 11.0, True, None),
+    ("Xifaxan", "Rifaximin", "XIFAXAN", "EA", 50.0, True, None),
+    ("Vraylar", "Cariprazine Hcl", "VRAYLAR", "EA", 50.0, True, None),
+    ("Tradjenta", "Linagliptin", "TRADJENTA", "EA", 18.0, True, None),
+    ("Janumet", "Sitagliptin Phos/Metformin Hcl", "JANUMET", "EA", 9.0, True, None),
+    ("Otezla", "Apremilast", "OTEZLA", "EA", 80.0, True, None),
 ]
 YEARS = [2020, 2021, 2022, 2023, 2024]
 GROWTH = {"Semaglutide": 1.55, "Tirzepatide": 3.0, "Apixaban": 1.12, "Empagliflozin": 1.2, "Dulaglutide": 1.05}

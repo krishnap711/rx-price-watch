@@ -13,6 +13,9 @@ select
     total_beneficiaries,
     spend_per_unit,
     coalesce(outlier_flag, 0) = 1                       as is_outlier
-from {{ source('raw', 'partd_spending') }}
+from (
+    select * replace (trim(rtrim(brand_name, '*')) as brand_name, trim(rtrim(generic_name, '*')) as generic_name)
+    from {{ source('raw', 'partd_spending') }}
+)
 where manufacturer = 'Overall'
   and total_spending > 0

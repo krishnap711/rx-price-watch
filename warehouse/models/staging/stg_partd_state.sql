@@ -10,5 +10,8 @@ select
     fills_30day,
     drug_cost,
     beneficiaries
-from {{ source('raw', 'partd_state') }}
+from (
+    select * replace (trim(rtrim(brand_name, '*')) as brand_name, trim(rtrim(generic_name, '*')) as generic_name)
+    from {{ source('raw', 'partd_state') }}
+)
 where drug_cost > 0

@@ -40,8 +40,10 @@ const tile = (k, v, n = "", cls = "") => `<div class="tile ${cls}"><div class="k
 const stat = (id, big, small) => { $(id).innerHTML = `<b>${big}</b><span>${small}</span>`; };
 const legend = (items) => `<div class="legend">${items.map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join("")}</div>`;
 function table(el, cols, rows, onClick) {
+  // a row opens a medicine only when that medicine is in the directory
+  const can = (r) => onClick && (!r.generic_key || !lookup || lookup.has(r.generic_key));
   el.innerHTML = `<table><thead><tr>${cols.map((c) => `<th class="${c.num ? "num" : ""} ${c.hideSm ? "hide-sm" : ""}">${c.label}</th>`).join("")}</tr></thead><tbody>${rows
-    .map((r, i) => `<tr class="${onClick ? "click" : ""}" data-i="${i}" ${onClick ? 'tabindex="0"' : ""}>${cols.map((c) => `<td class="${c.num ? "num" : ""} ${c.hideSm ? "hide-sm" : ""} ${c.cls ? c.cls(r) : ""}">${c.html ? c.html(r) : esc(c.fmt ? c.fmt(r[c.key]) : r[c.key])}</td>`).join("")}</tr>`)
+    .map((r, i) => `<tr class="${can(r) ? "click" : ""}" data-i="${i}" ${can(r) ? 'tabindex="0"' : ""}>${cols.map((c) => `<td class="${c.num ? "num" : ""} ${c.hideSm ? "hide-sm" : ""} ${c.cls ? c.cls(r) : ""}">${c.html ? c.html(r) : esc(c.fmt ? c.fmt(r[c.key]) : r[c.key])}</td>`).join("")}</tr>`)
     .join("")}</tbody></table>`;
   if (onClick) el.querySelectorAll("tr.click").forEach((tr) => {
     const go = () => onClick(rows[+tr.dataset.i]);

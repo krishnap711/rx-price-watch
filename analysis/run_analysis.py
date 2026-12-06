@@ -67,7 +67,7 @@ def overview() -> dict:
                (select min(as_of_date) from staging.stg_nadac_weekly)                as nadac_from,
                (select count(*) from intermediate.int_nadac_products
                  where last_seen = (select max(as_of_date) from staging.stg_nadac_weekly)) as nadac_products_now,
-               (select count(*) from marts.dim_drug)                                  as medicines,
+               (select count(*) from marts.dim_drug where in_directory)              as medicines,
                (select min(year) from marts.fct_partd_drug_year)                      as medicare_from,
                (select max(year) from marts.fct_partd_drug_year)                      as medicare_to,
                (select count(*) from marts.mart_shortages where status = 'Current')   as shortages_now,
@@ -258,7 +258,7 @@ def compact(series) -> dict | None:
 
 
 def lookup() -> None:
-    d = q("select * from marts.dim_drug")
+    d = q("select * from marts.dim_drug where in_directory")
     yrs = q("select generic_key, year, spending, claims, beneficiaries from marts.fct_partd_drug_year order by year")
     mv = q("select * from marts.mart_price_moves")
     mon = q("select product_id, month, price from intermediate.int_nadac_monthly order by month")
@@ -301,7 +301,7 @@ def lookup() -> None:
         sk = shard(r.display_name)
         shards.setdefault(sk, {})[k] = item
         index.append({"k": k, "n": r.display_name, "b": r.brand_names, "f": sk,
-                      "sp": r.medicare_spending, "np": int(r.nadac_products), "sh": r.shortage_status, "ng": r.negotiated_from_year,
+                      "sp": r.medicare_spending, "np": int(r.nadac_products_current), "sh": r.shortage_status, "ng": r.negotiated_from_year,
                       "g": bool(r.has_generic_product)})
     for sk, items in shards.items():
         save(f"drugs/{sk}", items)
